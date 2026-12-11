@@ -400,10 +400,10 @@ async function runBackgroundInit(): Promise<void> {
   }
 
   // Compaction kill switch: surface it at boot so a disabled flag is visible
-  // before the first Compact request bounces with a socket:error.
+  // before the first Compact request bounces with a 503.
   if (!isConversationCompactionEnabled()) {
     logger.info(
-      'Conversation compaction disabled (COMPACT_CONVERSATIONS=false) — no automatic, backfill, or manual thread summaries on this server'
+      'Conversation compaction disabled (COMPACT_CONVERSATIONS=false) — no folds, automatic or from Compact, on this server'
     );
   }
 

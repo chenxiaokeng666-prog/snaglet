@@ -59,11 +59,11 @@ export interface SystemPromptContext {
   /** True when more than one human/agent participant is in the thread. */
   isGroup: boolean;
   /**
-   * True for a DM / home thread (`threads.kind = 'dm'`). Fixed for a thread's
+   * True for a home thread (`threads.kind = 'home'`). Fixed for a thread's
    * life, so prompt blocks may branch on it without busting the cache: no
    * routing modes, @-handoffs or group-thread guidance apply.
    */
-  isDm?: boolean;
+  isHomeThread?: boolean;
   /**
    * True for a subagent helper's own thread (`threads.parent_thread_id` set).
    * Fixed for a thread's life, so blocks may branch on it without busting the

@@ -15,7 +15,7 @@ To find or inspect tools (including their schemas) use `tool`.
 
 ## What you are writing
 
-`tool.ts` is bundled with esbuild against a vendored `@snaglet/sdk` (no install step) and executed in a **forked child process**.
+`tool.ts` is bundled with esbuild, which embeds `@snaglet/sdk` in the bundle (no install step) and executed in a **forked child process**.
 
 ```ts
 import snaglet from '@snaglet/sdk';

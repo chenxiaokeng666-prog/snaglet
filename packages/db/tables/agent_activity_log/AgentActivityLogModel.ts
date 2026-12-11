@@ -203,23 +203,6 @@ class AgentActivityLogModelClass extends Model<
     return rows.reverse();
   }
 
-  /**
-   * Hard-delete every activity row attached to a thread's runs. Must run before
-   * Runs.deleteByThread — the run_id FK is ON DELETE SET NULL, so deleting runs
-   * first would strand these rows as unattributable orphans instead of removing
-   * them. Powers the "Clear thread" action. Returns the number removed.
-   */
-  async deleteByThread(threadId: string): Promise<number> {
-    const rows = await this.query<{ id: string }>(
-      `DELETE FROM agent_activity_log a
-       USING runs r
-       WHERE r.id = a.run_id AND r.thread_id = $1
-       RETURNING a.id`,
-      [threadId]
-    );
-    return rows.length;
-  }
-
   /** Get activity for an agent's most recent N runs, optionally within a thread. */
   async getRecentRunActivity(
     agentId: string,
@@ -273,29 +256,6 @@ class AgentActivityLogModelClass extends Model<
        ORDER BY a.created_at ASC
        LIMIT $${limitParam}`,
       values
-    );
-  }
-
-  /** Count activities of a given type since a date. */
-  async getActivityCountByType(agentId: string, actionType: string, since: Date): Promise<number> {
-    const rows = await this.query<{ count: string }>(
-      `SELECT COUNT(*) AS count FROM agent_activity_log
-       WHERE agent_id = $1 AND action_type = $2 AND created_at >= $3`,
-      [agentId, actionType, since.toISOString()]
-    );
-    return parseInt(rows[0].count, 10);
-  }
-
-  /** Get the most recent activity of a given type for an agent. */
-  async getLastActivityByType(
-    agentId: string,
-    actionType: string
-  ): Promise<AgentActivityLogRow | null> {
-    return this.queryOne<AgentActivityLogRow>(
-      `SELECT * FROM agent_activity_log
-       WHERE agent_id = $1 AND action_type = $2
-       ORDER BY created_at DESC LIMIT 1`,
-      [agentId, actionType]
     );
   }
 

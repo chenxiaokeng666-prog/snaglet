@@ -1,7 +1,7 @@
 /**
- * Historical-digest synthesis — turns folded-away messages and tool cycles
- * into the short inline summary that rides the compaction prefix when no
- * stored SummaryService text exists yet.
+ * Synthesized summary of trimmed history — turns folded-away messages and
+ * tool cycles into the short inline summary that rides the compaction prefix
+ * when compression trims and no fold replaced it.
  */
 
 import type { ProviderMessage } from '@server/services/ProviderChatService';

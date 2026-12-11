@@ -117,30 +117,6 @@ export const AgentCursorApproval: FC = () => {
     [dispatch]
   );
 
-  // Dev-only trigger.
-  useEffect(() => {
-    if (!import.meta.env.DEV) return;
-    const w = window as unknown as { __snagletCursorApprovalDemo?: (name?: string) => void };
-    w.__snagletCursorApprovalDemo = (name = 'Demo') => {
-      dispatchRef.current({
-        type: 'add',
-        event: {
-          requestId: `demo-${Date.now()}`,
-          agentId: `demo-${name}`,
-          name,
-          flower: 'tulip',
-          color: '#ef5d8a',
-          reason: 'Open the settings page and toggle dark mode',
-          expiresAt: Date.now() + 30000,
-        },
-      });
-    };
-    return () => {
-      delete (window as unknown as { __snagletCursorApprovalDemo?: unknown })
-        .__snagletCursorApprovalDemo;
-    };
-  }, []);
-
   // Chat panes show the request as an `ask`-style panel; this floating card is
   // only the fallback when no pane is mounted to host it.
   useEffect(() => {

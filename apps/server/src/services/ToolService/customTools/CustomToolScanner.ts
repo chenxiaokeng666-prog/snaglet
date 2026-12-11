@@ -13,7 +13,7 @@
  * (HookRegistryService) constructs another `FolderScanner` with its own callbacks.
  */
 
-import { readFile, readdir, stat } from 'fs/promises';
+import { readFile, stat } from 'fs/promises';
 import path from 'path';
 import { logger } from '@server/config/logger';
 import { getErrorMessage, safeJsonParse } from '@snaglet/shared/utils';
@@ -27,7 +27,6 @@ import {
 } from '@server/services/FolderScanner';
 import { buildToolBundle, BUILT_TOOL_RELATIVE } from './buildToolBundle';
 import { bundleUsesCurrentSdk } from './bundleVendoredEntry';
-import { removeLegacySdkCopy } from './vendorSdk';
 
 const LOG_PREFIX = '\x1b[35m[custom-tools]\x1b[0m';
 
@@ -68,19 +67,6 @@ async function bundleIsStale(builtPath: string, sources: string[]): Promise<bool
     }
   }
   return false;
-}
-
-async function cleanLegacySdkCopies(dir: string): Promise<void> {
-  try {
-    const entries = await readdir(dir, { withFileTypes: true });
-    await Promise.all(
-      entries
-        .filter((entry) => entry.isDirectory())
-        .map((entry) => removeLegacySdkCopy(path.join(dir, entry.name)))
-    );
-  } catch {
-    // The scanner owns normal missing-directory handling.
-  }
 }
 
 /**
@@ -201,7 +187,6 @@ function getOrCreateScanner(): FolderScanner {
 
 /** Start the boot scan + live watcher. Idempotent per process. */
 export async function startCustomToolScanner(dir: string = CUSTOM_TOOLS_DIR): Promise<void> {
-  await cleanLegacySdkCopies(dir);
   if (!scanner) scanner = makeScanner(dir);
   await scanner.start();
 }

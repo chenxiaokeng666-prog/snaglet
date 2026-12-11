@@ -7,7 +7,7 @@
  * real socket dispatch, real compaction, real DB writes.
  *
  * The loop under test:
- *   seed thread → force compaction → summary (utility model) succeeds →
+ *   seed thread → Compact → fold summary (utility model) succeeds →
  *   extraction (utility model) returns agent + member + invalid candidates →
  *   agent memory lands verified=false/status='active' with provenance,
  *   member fact lands status='active' for the thread's human, invalid candidate vanishes →
@@ -15,7 +15,7 @@
  *   the next turn's ephemeral turn-context tail carries the recalled memory
  *   line (keyword-only FTS admission — the scratch SNAGLET_HOME has no embedder
  *   model files, so every embed attempt fails and recall runs the
- *   keyword-only hybridSearch arm) → the member fact is found by memory_search.
+ *   keyword-only hybridSearch arm) → the member fact is found by search.
  *
  * Word choice is load-bearing: the keyword recall arm is
  * `search_text @@ plainto_tsquery('english', query)` with AND semantics over
@@ -51,20 +51,20 @@ const AGENT_NAME = 'Quokka';
 
 /** Agent-scoped candidate: auto-saves as active, verified=false. Content
  *  contains every non-stopword lexeme of the thread title and turn-4 probe. */
-const AGENT_MEMORY_KEY = 'quokka-fluxcapacitor-toggle';
+const AGENT_MEMORY_KEY = 'connection.quokka-fluxcapacitor-toggle';
 const AGENT_MEMORY_CONTENT =
   'Quokka chat deployment note: the deployment rollout requires the fluxcapacitor toggle.';
 
 /** Member-scoped candidate: saved active, owned by the thread's human. */
-const MEMBER_MEMORY_KEY = 'user-prefers-terse-updates';
+const MEMBER_MEMORY_KEY = 'user.prefers-terse-updates';
 const MEMBER_MEMORY_CONTENT = 'The user prefers terse status updates in chat.';
 
 /** Invalid-scope candidate: parseExtractionResponse must drop it silently. */
 const INVALID_MEMORY_KEY = 'invalid-scope-fact';
 
 const EXTRACTION_JSON = JSON.stringify([
-  { key: AGENT_MEMORY_KEY, content: AGENT_MEMORY_CONTENT, scope: 'agent' },
-  { key: MEMBER_MEMORY_KEY, content: MEMBER_MEMORY_CONTENT, scope: 'member' },
+  { key: AGENT_MEMORY_KEY, content: AGENT_MEMORY_CONTENT, scope: 'agent', kind: 'connection' },
+  { key: MEMBER_MEMORY_KEY, content: MEMBER_MEMORY_CONTENT, scope: 'member', kind: 'user' },
   { key: INVALID_MEMORY_KEY, content: 'This candidate carries an invalid scope.', scope: 'global' },
 ]);
 
@@ -250,15 +250,12 @@ test.describe('memory lifecycle: compaction extraction → recall tail (isolated
       const system = systemText(body);
 
       // Utility calls carry no tools; discriminate by their system prompts.
-      if (system.includes('You extract durable facts')) {
+      if (system.includes('You extract the few most valuable durable memories')) {
         extractionRequests.push(body);
         sendSse(res, { kind: 'text', text: EXTRACTION_JSON });
         return;
       }
-      if (
-        system.includes('You maintain the running memory') ||
-        system.includes('Summarize the conversation below')
-      ) {
+      if (system.includes('You condense an earlier part of a conversation')) {
         summaryRequests.push(body);
         sendSse(res, {
           kind: 'text',
@@ -283,15 +280,15 @@ test.describe('memory lifecycle: compaction extraction → recall tail (isolated
             sendSse(res, {
               kind: 'tool',
               id: 'call-search-member',
-              name: 'memory_search',
-              arguments: { query: 'terse status updates' },
+              name: 'search',
+              arguments: { query: 'terse status updates', kinds: ['memory'], mode: 'keyword' },
             });
           } else {
             sendSse(res, {
               kind: 'tool',
               id: 'call-search-active',
-              name: 'memory_search',
-              arguments: { query: 'deployment rollout fluxcapacitor toggle' },
+              name: 'memory',
+              arguments: { op: 'search', query: 'deployment rollout fluxcapacitor toggle' },
             });
           }
           return;
@@ -323,8 +320,7 @@ test.describe('memory lifecycle: compaction extraction → recall tail (isolated
 
       // Tool sync is async after readiness — the agent needs the merged memory
       // tool in the catalog before its first turn (hasMemoryTools gates the
-      // tail). The mock model calls the old id `memory_search`, which
-      // exercises the alias → memory(op:search) path end to end.
+      // tail). The mock model calls memory(op:search).
       await expect
         .poll(async () => JSON.stringify(await scratch!.getData<unknown[]>('/tools')), {
           timeout: 20_000,
@@ -454,10 +450,10 @@ test.describe('memory lifecycle: compaction extraction → recall tail (isolated
       expect(seedTail).not.toContain('Recalled memories');
 
       phase = 'compact';
-      // Compact: summary + extraction
+      // Compact: fold + extraction from the folded turns
       const compactComplete = waitForSocketMessage(
         ws,
-        (m) => m.type === 'socket:thread:compact:complete',
+        (m) => m.type === 'socket:thread:compacted',
         60_000
       );
       const extractionEvent = waitForSocketMessage(
@@ -465,13 +461,23 @@ test.describe('memory lifecycle: compaction extraction → recall tail (isolated
         (m) => m.type === 'socket:thread:memory-extraction',
         60_000
       );
-      ws.send(
-        JSON.stringify({
-          type: 'socket:thread:compact',
-          payload: { sessionId: session.sessionId },
-        })
+      const compactResponse = await fetch(`${scratch.api}/threads/${threadId}/compact`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ agentId }),
+      });
+      expect(compactResponse.ok).toBe(true);
+      expect(((await compactResponse.json()) as { data: { folded: boolean } }).data.folded).toBe(
+        true
       );
-      expect(((await compactComplete).payload as { threadId: string }).threadId).toBe(threadId);
+      const compacted = (await compactComplete).payload as {
+        threadId: string;
+        reason: string;
+        foldedUnits: number;
+      };
+      expect(compacted.threadId).toBe(threadId);
+      expect(compacted.reason).toBe('manual');
+      expect(compacted.foldedUnits).toBeGreaterThan(0);
 
       // The delta broadcast, with the extraction's real counts.
       // (dropped is 0, not 1: the invalid-scope candidate is discarded inside
@@ -481,6 +487,7 @@ test.describe('memory lifecycle: compaction extraction → recall tail (isolated
         agentId,
         saved: 2,
         proposed: 0,
+        duplicates: 0,
         dropped: 0,
       });
 
@@ -576,11 +583,14 @@ test.describe('memory lifecycle: compaction extraction → recall tail (isolated
           { timeout: 10_000 }
         )
         .toBe(1);
-      const summaryRows = await scratch.query<{ id: string }>(
-        `SELECT id FROM thread_summaries WHERE thread_id = $1 AND agent_id = $2`,
+      // The one summary is a fold: replay reads it on the agent's next turn.
+      const summaryRows = await scratch.query<{ id: string; folded: boolean }>(
+        `SELECT id, compaction IS NOT NULL AS folded
+           FROM thread_summaries WHERE thread_id = $1 AND agent_id = $2`,
         [threadId, agentId]
       );
       expect(summaryRows).toHaveLength(1);
+      expect(summaryRows[0].folded).toBe(true);
       await expect
         .poll(
           async () =>
@@ -596,7 +606,7 @@ test.describe('memory lifecycle: compaction extraction → recall tail (isolated
         .toBe(1);
 
       phase = 'turn-4';
-      // Turn 4: recall tail + memory_search surfaces
+      // Turn 4: recall tail + memory search surfaces
       const turn4Done = waitForSocketMessage(ws, (m) => m.type === 'socket:done', 60_000);
       ws.send(
         JSON.stringify({
@@ -620,7 +630,7 @@ test.describe('memory lifecycle: compaction extraction → recall tail (isolated
       expect(tail).toContain(`(${AGENT_NAME}, today)`);
       expect(tail).toContain(`Chat with ${AGENT_NAME}`); // title reached the turn coords
 
-      // memory_search #1 (matches the active memory) → found it.
+      // memory search #1 (matches the active memory) → found it.
       const afterFirstSearch = turn4Requests.find((r) =>
         stringifiedMessages(r).includes('Found 1 memor')
       );
@@ -628,7 +638,8 @@ test.describe('memory lifecycle: compaction extraction → recall tail (isolated
       const firstSearchTranscript = stringifiedMessages(afterFirstSearch!);
       expect(firstSearchTranscript).toContain(AGENT_MEMORY_KEY);
 
-      // memory_search #2 (query lexically matches only the member fact) finds
+      // search #2 (workspace search, which also covers the thread human's facts; the query
+      // lexically matches only the member fact) finds
       // it. 'prefers terse' is unique to its content (the search QUERY string
       // is 'terse status updates', which never contains 'prefers').
       const afterSecondSearch = turn4Requests.find((r) =>

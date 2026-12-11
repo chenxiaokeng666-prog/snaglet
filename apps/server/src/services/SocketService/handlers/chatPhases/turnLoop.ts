@@ -63,7 +63,6 @@ import {
 } from './promptBuilder';
 import { createRunCompactor } from './runCompactor';
 import { createHistoryCompactor } from './historyCompactor';
-import { scheduleHistoryCompactionMemoryExtraction } from '@server/services/summary/scheduleCompactionMemoryExtraction';
 import { dispatchToolCalls } from './toolDispatch';
 import { runInOwnChainScope } from '@server/realtime/runContext';
 import { createRepeatCallGuard } from './repeatCallGuard';
@@ -509,7 +508,7 @@ export async function runAgentTurnLoop(
                 threadId: session.threadId,
                 agentId: agent.id,
                 agentName: agent.name,
-                runId: meterRunId ?? null,
+                agentNameMap,
                 abortSignal: abortController.signal,
               })
             : undefined;
@@ -661,21 +660,9 @@ export async function runAgentTurnLoop(
                 runCompactor,
                 historyCompactor,
                 historyFold,
-                onHistoryFolded: (folded, removed) => {
+                onHistoryFolded: (removed) => {
                   currentRunBoundary -= removed;
                   runCompactor.shiftIndexes(removed);
-                  scheduleHistoryCompactionMemoryExtraction({
-                    threadId: session.threadId,
-                    agentId: agent.id,
-                    foldedUnitIds: folded.foldedUnitIds,
-                    agentNameMap,
-                    onResult: (result) => {
-                      wsService.broadcastToChannel(session.threadId, {
-                        type: 'socket:thread:memory-extraction',
-                        payload: { threadId: session.threadId, agentId: agent.id, ...result },
-                      });
-                    },
-                  });
                 },
               });
             let messagesForAgent = await buildPrompt();

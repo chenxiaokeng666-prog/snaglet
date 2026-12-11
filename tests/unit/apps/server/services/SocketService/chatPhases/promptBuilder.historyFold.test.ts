@@ -1,8 +1,32 @@
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 /**
  * promptBuilder — a history fold end to end: the real compressMessages decides where to cut, the
- * real history compactor folds whole replay units into a persisted compaction (summarizer and
- * store stubbed), and the payload that goes to the model is built from the rewritten list.
+ * real compaction service folds whole replay units into a persisted compaction (summarizer, store,
+ * memory extraction, halt and socket stubbed), and the payload that goes to the model is built from
+ * the rewritten list.
  */
+
+const summarize = jest.fn<(args: unknown) => Promise<unknown>>();
+const save = jest.fn<(args: unknown) => Promise<unknown>>();
+const halt = jest.fn<(outcome: unknown, ctx: unknown) => Promise<unknown>>();
+jest.mock('@server/services/summary/historyCompactionSummary', () => ({
+  summarizeFoldedHistory: (args: unknown) => summarize(args),
+}));
+jest.mock('@server/services/compaction/compactionRecord', () => ({
+  saveCompaction: (args: unknown) => save(args),
+}));
+jest.mock('@server/services/summary/memoryExtraction', () => ({
+  extractMemoriesFromCompaction: async () => ({ saved: 0, proposed: 0, dropped: 0 }),
+}));
+jest.mock('@server/services/summary/summaryHalt', () => ({
+  haltOnSummaryFailure: (outcome: unknown, ctx: unknown) => halt(outcome, ctx),
+}));
+jest.mock('@server/services/WebSocketService', () => ({
+  wsService: { broadcastToChannel: jest.fn() },
+}));
+jest.mock('@server/config/localIntelligencePolicy', () => ({
+  isAutomaticLocalIntelligenceEnabled: () => false,
+}));
 
 jest.mock('@server/services/settings', () => ({
   settingsService: { read: jest.fn(async () => 1_500) },
@@ -27,10 +51,8 @@ import type { ReplayUnitSpan } from '@server/services/SocketService/handlers/cha
 import type { HistoryFoldState } from '@server/services/contextWindow/historyFold';
 import { COMPACTION_SUMMARY_HEADER } from '@server/services/contextWindow/compactionMessage';
 import { buildPromptMessagesForIteration } from '@server/services/SocketService/handlers/chatPhases/promptBuilder';
-import {
-  createHistoryCompactor,
-  type HistoryCompactorDeps,
-} from '@server/services/SocketService/handlers/chatPhases/historyCompactor';
+import { createHistoryCompactor } from '@server/services/SocketService/handlers/chatPhases/historyCompactor';
+import { resetCompactionStateForTests } from '@server/services/compaction/compactionService';
 
 const text = (m: ProviderMessage) => (typeof m.content === 'string' ? m.content : '');
 // 14 one-message units, each about 100 tokens.
@@ -56,19 +78,18 @@ const budget = {
   tailMessages: 4,
 } as unknown as ContextBudget;
 
-function deps(overrides: Partial<HistoryCompactorDeps> = {}) {
-  return {
-    summarize: jest.fn(async () => ({
-      ok: true as const,
-      text: 'MODEL NOTES about the folded lines.',
-      modelUsed: 'anthropic/test',
-    })),
-    save: jest.fn(async () => undefined),
-    halt: jest.fn(async () => null),
-    enabled: () => true,
-    ...overrides,
-  } as unknown as HistoryCompactorDeps & { summarize: jest.Mock; save: jest.Mock; halt: jest.Mock };
-}
+beforeEach(() => {
+  jest.clearAllMocks();
+  resetCompactionStateForTests();
+  summarize.mockResolvedValue({
+    ok: true,
+    text: 'MODEL NOTES about the folded lines.',
+    modelUsed: 'anthropic/test',
+    rolled: true,
+  });
+  save.mockImplementation(async (args) => ({ id: 'summary-1', ...(args as object) }));
+  halt.mockResolvedValue(null);
+});
 
 async function build(opts: {
   list: ProviderMessage[];
@@ -100,17 +121,13 @@ async function build(opts: {
   });
 }
 
-const compactorWith = (d: ReturnType<typeof deps>) =>
-  createHistoryCompactor(
-    {
-      threadId: 'thread-1',
-      agentId: 'test-agent-a',
-      agentName: 'Test Agent',
-      runId: 'run-1',
-      abortSignal: new AbortController().signal,
-    },
-    d
-  );
+const compactor = () =>
+  createHistoryCompactor({
+    threadId: 'thread-1',
+    agentId: 'test-agent-a',
+    agentName: 'Test Agent',
+    abortSignal: new AbortController().signal,
+  });
 
 describe('buildPromptMessagesForIteration with a history compactor', () => {
   it('drops native reasoning from the kept tail when earlier context is folded', async () => {
@@ -136,25 +153,24 @@ describe('buildPromptMessagesForIteration with a history compactor', () => {
     const payload = await build({
       list,
       state: { units: spans(), compaction: null },
-      compactor: compactorWith(deps()),
+      compactor: compactor(),
     });
     expect(payload.map(text).join('\n')).toContain(COMPACTION_SUMMARY_HEADER);
     expect(JSON.stringify(payload)).not.toContain('opaque-test-state');
     expect(JSON.stringify(list)).not.toContain('opaque-test-state');
   });
   it('folds whole units, saves the cut, and sends the model summary instead of the folded lines', async () => {
-    const d = deps();
     const list = history();
     const state: HistoryFoldState = { units: spans(), compaction: null };
     const onHistoryFolded = jest.fn();
 
-    const payload = await build({ list, state, compactor: compactorWith(d), onHistoryFolded });
+    const payload = await build({ list, state, compactor: compactor(), onHistoryFolded });
 
     // The saved cut names a whole unit, and the summarizer read exactly the units it covers.
-    const saved = d.save.mock.calls[0]![0] as {
+    const saved = save.mock.calls[0]![0] as {
       record: { through: { sortId: string }; foldedUnits: number };
     };
-    const folded = (d.summarize.mock.calls[0]![0] as { folded: ProviderMessage[] }).folded;
+    const folded = (summarize.mock.calls[0]![0] as { folded: ProviderMessage[] }).folded;
     expect(saved.record.foldedUnits).toBe(folded.length);
     expect(saved.record.through.sortId).toBe(`unit-${folded.length - 1}`);
 
@@ -169,35 +185,30 @@ describe('buildPromptMessagesForIteration with a history compactor', () => {
     // The list the run keeps is the rewritten one, and the caller is told how far it moved.
     expect(text(list[0]!)).toContain(COMPACTION_SUMMARY_HEADER);
     expect(list).toHaveLength(14 - folded.length + 1);
-    expect(onHistoryFolded).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: 'compacted', foldedUnits: folded.length }),
-      folded.length - 1
-    );
+    expect(onHistoryFolded).toHaveBeenCalledWith(folded.length - 1);
   });
 
-  it('falls back to the synthesized digest, and still sends, when the summarizer fails', async () => {
-    const d = deps({
-      summarize: jest.fn(async () => ({
-        ok: false as const,
-        reason: 'generation-failed' as const,
-        detail: 'down',
-        providerId: 'anthropic',
-        modelId: 'test',
-      })),
-    } as never);
+  it('falls back to the synthesized summary, and still sends, when the summarizer fails', async () => {
+    summarize.mockResolvedValueOnce({
+      ok: false,
+      reason: 'generation-failed',
+      detail: 'down',
+      providerId: 'anthropic',
+      modelId: 'test',
+    });
     const list = history();
     const state: HistoryFoldState = { units: spans(), compaction: null };
 
-    const payload = await build({ list, state, compactor: compactorWith(d) });
+    const payload = await build({ list, state, compactor: compactor() });
 
-    expect(d.save).not.toHaveBeenCalled();
-    expect(d.halt).toHaveBeenCalledTimes(1);
+    expect(save).not.toHaveBeenCalled();
+    expect(halt).toHaveBeenCalledTimes(1);
     expect(list).toHaveLength(14); // untouched
     expect(text(payload[0]!)).toContain('Historical context summary');
     expect(text(payload[0]!)).not.toContain('MODEL NOTES');
   });
 
-  it('without a compactor it uses the synthesized digest, never the thread digest', async () => {
+  it('without a compactor it uses the synthesized summary of the span', async () => {
     const list = history();
     const payload = await build({ list, state: { units: [], compaction: null } });
     expect(text(payload[0]!)).toContain('Historical context summary');

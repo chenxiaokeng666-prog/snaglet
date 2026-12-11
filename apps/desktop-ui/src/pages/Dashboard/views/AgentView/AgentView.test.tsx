@@ -54,9 +54,9 @@ vi.mock('./AgentMemoriesTab', () => ({
     <div data-testid="agent-memories" data-agent={agentId} />
   ),
 }));
-vi.mock('./AgentDmsTab', () => ({
-  AgentDmsTab: ({ agent }: { agent: { id: string } }) => (
-    <div data-testid="agent-dms" data-agent={agent.id} />
+vi.mock('./AgentHomeTab', () => ({
+  AgentHomeTab: ({ agent }: { agent: { id: string } }) => (
+    <div data-testid="agent-home" data-agent={agent.id} />
   ),
 }));
 const update = vi.mocked(agentsApi.update);
@@ -236,7 +236,7 @@ describe('AgentView — Memories tab', () => {
       'Behavior',
       'Capabilities',
       'Memories',
-      'Direct messages',
+      'Home',
     ]);
     expect(screen.queryByTestId('agent-memories')).toBeNull();
     const shell = screen.getByRole('tabpanel').parentElement!;
@@ -251,22 +251,22 @@ describe('AgentView — Memories tab', () => {
   });
 });
 
-describe('AgentView — Direct messages tab', () => {
-  it('is the last tab, mounts this agent’s DMs only when opened, and fills the pane', async () => {
+describe('AgentView — Home tab', () => {
+  it('is the last tab, mounts this agent’s home thread only when opened, and fills the pane', async () => {
     const agent = makeAgent();
     render(<AgentView agent={agent} />);
     await advance(0);
-    expect(screen.queryByTestId('agent-dms')).toBeNull();
+    expect(screen.queryByTestId('agent-home')).toBeNull();
     const shell = screen.getByRole('tabpanel').parentElement!;
-    openTab('Direct messages');
-    expect(screen.getByTestId('agent-dms')).toHaveAttribute('data-agent', agent.id);
+    openTab('Home');
+    expect(screen.getByTestId('agent-home')).toHaveAttribute('data-agent', agent.id);
     expect(shell.className).toMatch(/shellFixed/);
     expect(shell).toHaveAttribute('data-fills-host');
     expect(screen.getByRole('tabpanel').className).toMatch(/panelFill/);
-    // A list beside a reading pane gets more than the 760px column in a pane.
+    // A full chat gets more than the 760px settings column in a pane.
     expect(screen.getByRole('tabpanel').className).toMatch(/panelWide/);
     openTab('Overview');
-    expect(screen.queryByTestId('agent-dms')).toBeNull();
+    expect(screen.queryByTestId('agent-home')).toBeNull();
     expect(shell).not.toHaveAttribute('data-fills-host');
   });
 
@@ -281,8 +281,8 @@ describe('AgentView — Direct messages tab', () => {
     expect(shell.className).toMatch(/shellPreview/);
     expect(shell).not.toHaveAttribute('data-fills-host');
 
-    openTab('Direct messages');
-    expect(screen.getByTestId('agent-dms')).toBeInTheDocument();
+    openTab('Home');
+    expect(screen.getByTestId('agent-home')).toBeInTheDocument();
     expect(shell).toHaveAttribute('data-fills-host');
     expect(shell.className).toMatch(/shellPreviewFill/);
     expect(shell.className).not.toMatch(/shellPreview(?!Fill)/);
@@ -314,17 +314,17 @@ describe('AgentView — a navigation that names a tab', () => {
     const agent = makeAgent();
     const { rerender } = render(<AgentView agent={agent} />);
     await advance(0);
-    openTab('Direct messages');
-    expect(screen.getByTestId('agent-dms')).toBeTruthy();
+    openTab('Home');
+    expect(screen.getByTestId('agent-home')).toBeTruthy();
 
     rerender(<AgentView agent={agent} focusTab="overview" focusRequestId={1} />);
     expect(selectedTab()).toBe('Overview');
-    expect(screen.queryByTestId('agent-dms')).toBeNull();
+    expect(screen.queryByTestId('agent-home')).toBeNull();
 
     // The same request again (a re-render) leaves the user's tab alone…
-    openTab('Direct messages');
+    openTab('Home');
     rerender(<AgentView agent={agent} focusTab="overview" focusRequestId={1} />);
-    expect(selectedTab()).toBe('Direct messages');
+    expect(selectedTab()).toBe('Home');
 
     // …and a new request brings Overview back.
     rerender(<AgentView agent={agent} focusTab="overview" focusRequestId={2} />);
@@ -447,22 +447,12 @@ describe('AgentView — summary model hint', () => {
   });
 });
 
-describe('AgentView — direct messages switch', () => {
-  it('AgentView dm_enabled switch calls the update API', async () => {
+describe('AgentView — Behavior tab', () => {
+  it('has no switch: every agent always has its home thread', async () => {
     render(<AgentView agent={makeAgent()} />);
     await advance(0);
     openTab('Behavior');
 
-    // Absent means on: older payloads carry no dmEnabled.
-    const toggle = screen.getByRole('switch', { name: 'Direct messages' });
-    expect(toggle).toHaveAttribute('aria-checked', 'true');
-
-    fireEvent.click(toggle);
-    await advance(0);
-    expect(update).toHaveBeenCalledWith('agent-1', { dmEnabled: false });
-    expect(screen.getByRole('switch', { name: 'Direct messages' })).toHaveAttribute(
-      'aria-checked',
-      'false'
-    );
+    expect(screen.queryByRole('switch')).toBeNull();
   });
 });

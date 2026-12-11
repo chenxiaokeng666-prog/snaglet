@@ -1,5 +1,5 @@
 /**
- * Copy a home thread (a user↔agent DM) verbatim into a new workspace thread,
+ * Copy a home thread verbatim into a new workspace thread,
  * so the user can clear the home thread and keep its history. One transaction:
  * the thread row and participants (with the agent's per-thread overrides and
  * skills), runs, activity log and messages, with ids remapped through temp
@@ -41,11 +41,10 @@ const DEADLOCK_DETECTED = '40P01';
 const LOCK_NOT_AVAILABLE = '55P03';
 
 /**
- * Fork a home thread / user↔agent DM into a real workspace thread.
+ * Fork a home thread into a workspace thread, with the agent and the users.
  *
  * @throws AppError(404) when the source thread is missing.
- * @throws AppError(400) when the source is not a DM, is an agent↔agent DM
- *   (no human member to carry), or is empty.
+ * @throws AppError(400) when the source is not a home thread, or is empty.
  * @throws ConflictError(409) when the fork's list writes hit a transient lock
  *   conflict (a serialization, deadlock or lock timeout racing a New thread).
  *   Nothing was committed; the caller may retry.
@@ -57,21 +56,18 @@ export async function forkHomeThread(input: ForkHomeThreadInput): Promise<ForkHo
   if (!source) {
     throw new AppError('Thread not found', ErrorCode.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
   }
-  if (source.kind !== 'dm') {
+  if (source.kind !== 'home') {
     throw badRequest(
-      'Only a home thread or DM can be forked to the workspace; this thread is a regular thread.'
+      'Only a home thread can be forked to the workspace; this thread is a regular thread.'
     );
   }
 
   const participants = await ThreadParticipants.listByThread(sourceThreadId);
   const agentParticipant = participants.find((p) => p.kind === 'agent' && p.agentId);
-  const userParticipant = participants.find((p) => p.kind === 'user' && p.userId);
+  const userIds = participants.flatMap((p) => (p.kind === 'user' && p.userId ? [p.userId] : []));
   const agentId = agentParticipant?.agentId ?? undefined;
-  const userId = userParticipant?.userId ?? undefined;
-  if (!agentId || !userId) {
-    throw badRequest(
-      'Only a home thread (a user and an agent) can be forked; an agent-to-agent DM has no human member to carry.'
-    );
+  if (!agentId) {
+    throw badRequest("This home thread has lost its agent, so it can't be forked.");
   }
 
   const newThreadId = generateId('thread');
@@ -218,7 +214,9 @@ export async function forkHomeThread(input: ForkHomeThreadInput): Promise<ForkHo
           [newThreadId, agentId]
         );
       }
-      await ThreadParticipants.addUserParticipant({ threadId: newThreadId, userId }, tx);
+      for (const userId of userIds) {
+        await ThreadParticipants.addUserParticipant({ threadId: newThreadId, userId }, tx);
+      }
 
       // The thread's working folder is a thread-row column, not set by create;
       // carry it over so the fork opens in the same directory as the source.

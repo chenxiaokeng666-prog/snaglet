@@ -52,6 +52,7 @@ import {
 } from '@server/services/ThreadDeliveryPolicyService';
 import { wsService } from '@server/services/WebSocketService';
 import { dispatchToThread } from '@server/services/SocketService/dispatch/dispatchToThread';
+import { wakeLiveAgent } from '@server/services/SocketService/dispatch/liveAgentWake';
 import { summarizeError } from '@server/services/SocketService/persistRunErrorMessage';
 import {
   forgetMessageInjected,
@@ -1357,10 +1358,38 @@ class SubagentServiceImpl {
       return;
     }
     if (activeRunTracker.hasActiveThread(sub.parentThreadId)) {
+      if (this.wakeLive(sub, row)) return;
+      LogsService.socket.event('subagent result wake deferred until parent thread is idle', {
+        subagentId: sub.id,
+        parentThreadId: sub.parentThreadId,
+      });
       this.wakeWhenParentIdle(sub.parentThreadId);
       return;
     }
     await this.wake(sub, row);
+  }
+
+  private wakeLive(sub: SubagentRow, row: MessageRow): boolean {
+    const count = this.wakeCount.get(row.id) ?? 0;
+    if (count >= MAX_WAKES_PER_RESULT) return false;
+    const woke = wakeLiveAgent(sub.parentThreadId, sub.orchestratorAgentId, () => {
+      // Only an admitted wake owns this mark; a declined duplicate must not
+      // erase the mark of an earlier wake that is still assembling context.
+      noteMessageInjected(sub.parentThreadId, sub.orchestratorAgentId, row.id);
+      this.wakeCount.set(row.id, count + 1);
+      pendingAgentMessages.discardUnreadBySource(
+        sub.parentThreadId,
+        sub.orchestratorAgentId,
+        row.id
+      );
+    });
+    if (!woke) return false;
+    LogsService.socket.event('subagent result woke idle orchestrator in live thread', {
+      subagentId: sub.id,
+      parentThreadId: sub.parentThreadId,
+      orchestratorAgentId: sub.orchestratorAgentId,
+    });
+    return true;
   }
 
   private async wake(sub: SubagentRow, row: MessageRow): Promise<void> {
@@ -1411,7 +1440,10 @@ class SubagentServiceImpl {
         // run:end handling record what it saw.
         for (;;) {
           while (activeRunTracker.hasActiveThread(parentThreadId)) {
-            if (Date.now() > deadline) return;
+            if (Date.now() > deadline) {
+              LogsService.warn('subagent parent-idle wake deadline reached', { parentThreadId });
+              return;
+            }
             await sleep(PARENT_IDLE_POLL_MS);
           }
           await sleep(RUN_END_GRACE_MS);
@@ -1430,7 +1462,7 @@ class SubagentServiceImpl {
   }
 
   /** Wake each orchestrator in this thread that has undelivered results (one wake per agent). */
-  private async deliverPending(parentThreadId: string): Promise<void> {
+  private async deliverPending(parentThreadId: string, liveOnly = false): Promise<void> {
     const live = await Subagents.listLiveForParent(parentThreadId);
     const woken = new Set<string>();
     for (const sub of live) {
@@ -1439,6 +1471,11 @@ class SubagentServiceImpl {
       const row = await Messages.findById(sub.lastResultMessageId);
       if (!row || isNotice(row)) continue;
       woken.add(sub.orchestratorAgentId);
+      if (liveOnly) {
+        if (!isOrchestratorRunning(parentThreadId, sub.orchestratorAgentId))
+          this.wakeLive(sub, row);
+        continue;
+      }
       await this.wake(sub, row);
     }
   }
@@ -1476,7 +1513,19 @@ class SubagentServiceImpl {
       if (keptAfterDelivery(sub)) continue;
       await this.retire(sub, 'done');
     }
-    if (missed) this.wakeWhenParentIdle(parentThreadId);
+    if (missed) {
+      this.wakeWhenParentIdle(parentThreadId);
+      // run:end precedes the turn slot's teardown. Give that slot time to
+      // release before trying to join a peer's still-running parallel wave.
+      void sleep(RUN_END_GRACE_MS)
+        .then(() => this.deliverPending(parentThreadId, true))
+        .catch((err: unknown) =>
+          LogsService.warn('subagent live result wake failed', {
+            parentThreadId,
+            error: getErrorMessage(err),
+          })
+        );
+    }
   }
 
   /**

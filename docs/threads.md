@@ -1,7 +1,7 @@
 # Threads
 
-A thread is a conversation between you and one or more agents. A direct message (DM) thread is a
-private thread between two members: you and an agent, or two agents.
+A thread is a conversation between you and one or more agents. Every agent also has a home
+thread: your one private conversation with it.
 
 ## Using it
 
@@ -42,21 +42,19 @@ confirm.
 - **Who replies**: shown only when the thread has more than one agent.
 - **Thread instructions**: guidance given to every agent in the thread.
 - **Limits**: max dispatch waves and the conversation's output-token budget.
-- **History**: the thread's size, **Trim…** to delete a range of messages after you confirm, and
-  **Compact all**, which summarizes older messages for every agent.
-
-A subagent helper's thread shows **History** with **Trim…** only.
+- **History**: the thread's size and **Trim…** to delete a range of messages after you confirm.
 
 ### Agents in a thread
 
 - Each agent in the thread has an avatar above the composer. The ring around it shows how much of
   the agent's context window is in use, and changes color from 80%.
-- While an agent is compacting, its ring shows a moving arc and a "compacting" bubble sits above
+- While Compact runs for an agent, its ring shows a moving arc and a "compacting" bubble sits above
   the avatar.
 - Click an avatar for the agent's settings in this thread, its memories and its summaries (see
   [Memories](./memories.md)). The settings page shows, in order:
   - the share of the context window in use (click it for the token breakdown) and **Compact**,
-    which summarizes the agent's older messages now;
+    which folds the agent's older turns into its summary now. It says so when there is nothing to
+    fold, and refuses while the agent is running;
   - **Provider** and **Model** for this thread. Picking a model saves it. A note says **Agent
     default** or **Changed for this thread**, with **Back to default**;
   - one line naming the model that writes its summaries, with **Change**;
@@ -65,12 +63,12 @@ A subagent helper's thread shows **History** with **Trim…** only.
     checklist of tools for the last two), **Budget** and **Skills**. Instructions, tool
     permissions and budget are each tagged **default** or **overridden**; tool permissions and
     budget have **Back to default**. A subagent helper has no tool permissions here.
-- **Remove from thread** is at the foot of the popover and asks before it removes. A DM and a
-  subagent helper do not have it.
+- **Remove from thread** is at the foot of the popover and asks before it removes. A home thread
+  and a subagent helper do not have it.
 - Pressing something draggable, such as a doc in the sidebar, leaves the popover open so the doc
   can be dropped into the instructions; a plain click on it closes the popover.
-- The **+** chip beside the avatars adds an agent. A DM shows its agent's avatar, with no way to add
-  or remove one.
+- The **+** chip beside the avatars adds an agent. A home thread shows its agent's avatar, with no
+  way to add or remove one.
 
 ### Images
 
@@ -117,18 +115,18 @@ Bracketed lines in the chat say why agents stopped:
 - Voice mode needs a voice from **Settings → Local storage → Voices**. An agent speaks with its
   chosen voice, or the first installed one while that is missing.
 
-## Direct messages
+## Home threads
 
-An agent's **Direct messages** tab lists its DM threads, which stay out of the Workspace tree,
-thread lists and search:
+Every agent has one home thread, shown on the **Home** tab of its page. It stays out of the
+Workspace tree, thread lists and search:
 
-- **Home thread**: your private conversation with the agent. Your message wakes it. In the header,
-  **Fork thread to workspace** copies it into a normal thread and **Clear** deletes its messages.
-- **Agent-to-agent DMs** ("Patty ↔ Clio"): read-only for you. **Clear** empties one; **Delete**
-  removes it. A DM doesn't wake the recipient; it sees an "Unread DMs" note on its next run.
-- A home thread can't be deleted, archived or moved into a project, by anyone. Deleting the agent
-  removes it, with all the agent's DMs.
-- Turn off **Direct messages** on the agent's **Behavior** tab to stop its DMs. History stays.
+- Your message wakes the agent, the only agent in the thread. There is no **Who replies**
+  setting.
+- In the header, **Fork thread to workspace** copies its history into a normal thread and
+  **Clear** deletes its messages.
+- A home thread can't be deleted, archived, moved into a project or copied, and no one can be
+  added to or removed from it. The agent can't leave it. Deleting the agent removes it.
+- Other agents can't read or post to it.
 
 ## How it's built
 
@@ -138,24 +136,26 @@ Waking agents, waves, budgets and stop reasons are in
 How a thread's history is replayed so providers can reuse it is in
 [Prompt caching](./prompt-caching.md).
 
-| Part                         | Code                                                  |
-| ---------------------------- | ----------------------------------------------------- |
-| Routes, fork, agent removal  | `apps/server/src/domains/threads/`                    |
-| Models                       | `packages/db/tables/threads/`, `thread_participants/` |
-| `thread` tool ops            | `ToolService/handlers/threads/`                       |
-| DMs, home-thread guard       | `dm/DmService.ts`, `homeThreadGuard.ts`               |
-| Live roster                  | `SocketService/dispatch/`                             |
-| Agents leaving mid-run       | `SocketService/handlers/chatPhases/`                  |
-| Chat UI (DM UI in `DmView/`) | `apps/desktop-ui/src/pages/Dashboard/views/ChatView/` |
+| Part                        | Code                                                        |
+| --------------------------- | ----------------------------------------------------------- |
+| Routes, fork, agent removal | `apps/server/src/domains/threads/`                          |
+| Models                      | `packages/db/tables/threads/`, `thread_participants/`       |
+| `thread` tool ops           | `ToolService/handlers/threads/`                             |
+| Home threads, guard         | `homeThread/HomeThreadService.ts`, `homeThreadGuard.ts`     |
+| Live roster                 | `SocketService/dispatch/`                                   |
+| Agents leaving mid-run      | `SocketService/handlers/chatPhases/`                        |
+| Chat UI                     | `apps/desktop-ui/src/pages/Dashboard/views/ChatView/`       |
+| Home thread UI              | `apps/desktop-ui/src/pages/Dashboard/views/HomeThreadView/` |
 
 Bare file names below live in these folders.
 
 Tables:
 
-- `threads`: `kind` (`chat` or `dm`), `dispatch_mode` (`all` or `mentioned`),
-  `thread_system_prompt`, limits, tool access, `working_directory`, `dm_pair_key`.
+- `threads`: `kind` (`chat` or `home`), `home_agent_id` (set only on a home thread),
+  `dispatch_mode` (`all` or `mentioned`), `thread_system_prompt`, limits, tool access,
+  `working_directory`.
 - `thread_participants`: one row per member, with per-thread overrides and `last_read_at`.
-- `messages`, and `thread_summaries` for digests and compactions.
+- `messages`, and `thread_summaries` for compactions.
 
 ### Membership rules
 
@@ -171,20 +171,25 @@ Tables:
 - A speaker that left mid-run wakes nobody (`routeReplyMentions.ts`). In a one-agent thread, a
   message for an agent that just left goes to the one still there (`handOverToRemainingAgent.ts`).
 
-### DM rules
+### Home thread rules
 
-- A DM is an ordinary message in a DM thread, one per pair of members, keyed by `dm_pair_key`.
-- Agents use `thread` ops `dm_send`, `dm_list` and `dm_read` (`threadDm.ts`), taught by the
-  `snaglet-dms` skill. Unread means newer than the reader's `last_read_at` and not its own.
-- `dm_send` never dispatches: `DmService` must not import `dispatchToThread` or its callers. A DM
-  from the user takes the normal chat path.
-- Limits: 5 sends per run, 4,000 characters each. With `agents.dm_enabled` off, an agent neither
-  sends nor receives. Bodies are data in an envelope naming the sender and grant no permissions.
-- `packages/db/tables/threads/visibility.ts` hides DM threads from lists, search and embeddings.
-  Other `thread` ops refuse a DM thread unless the agent is running in it.
+- A home thread is a thread of kind `home`; `threads.home_agent_id` names its agent and is unique.
+  `HomeThreadService.createForAgent` makes it in the same transaction as the agent
+  (`Agents.createWith`). Its participants are the agent and every local user; a user created later
+  joins every home thread (`UserModel.ts`). Subagent helpers, the ghost agent and deleted agents
+  have none.
+- `GET /agents/:id/home-thread` returns `{ thread: { id, title, agentId, unread, lastMessageAt } }`.
+  `unread` counts messages from anyone but the user that are newer than the user's `last_read_at`.
+  `POST /threads/:id/read` moves that cursor to now.
 - Every full thread delete runs through `withThreadExecutionPurge`, which calls
   `homeThreadGuard.ts` first: deleting or archiving a home thread answers 403, moving it into a
   project 400. Deleting the agent is the one exception.
+- Participant routes refuse changes to a home thread, `thread` op `leave` refuses it, a routing
+  change is refused, and `NodeCloneService` refuses to copy it. `forkThread.ts` is how its history
+  is copied.
+- `packages/db/tables/threads/visibility.ts` hides home threads and subagent helper threads from
+  lists, search and embeddings. Per-id lookups still find them. Other `thread` ops refuse a home
+  thread unless the agent is running in it (`targetThread.ts`).
 
 ## Previewing a file from a message
 

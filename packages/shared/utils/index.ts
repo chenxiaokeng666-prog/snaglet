@@ -37,6 +37,7 @@ export {
   wordCount,
   withLineNumbers,
   truncate,
+  plural,
   getInitial,
   getInitials,
   findAndReplace,
@@ -87,6 +88,7 @@ export {
   recencyScore,
   flattenTextBlocks,
   escapeRegex,
+  escapeMarkdownLinkLabel,
 } from './strings';
 
 // Error utilities and classes

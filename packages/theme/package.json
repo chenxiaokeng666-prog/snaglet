@@ -1,6 +1,6 @@
 {
   "name": "@snaglet/theme",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": true,
   "description": "Snaglet's color theme as data: the default palette, its token keys, and ready-made CSS and SCSS.",
   "license": "MIT",

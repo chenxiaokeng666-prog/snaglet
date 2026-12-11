@@ -64,15 +64,14 @@ export async function threadNotFoundError(
 }
 
 /**
- * DM threads (threads.kind = 'dm') are reached only through the dm ops, which
- * carry the send cap, body limit, dm_enabled and no-wake rules. Every other
- * thread op that targets one is refused, with a pointer to the right op.
+ * A home thread (threads.kind = 'home') is private to its agent and the user:
+ * every thread op that targets one is refused.
  *
  * `allowOwnThread` (read and send only): the agent's own current thread is
- * allowed, since an agent woken inside its user-to-agent DM must read and
- * reply there normally. update and delete never allow it.
+ * allowed, since an agent woken inside its home thread must read and reply
+ * there normally. update and delete never allow it.
  */
-export async function assertNotDmThread(
+export async function assertNotHomeThread(
   toolName: string,
   threadId: string,
   context: ThreadContext,
@@ -80,9 +79,9 @@ export async function assertNotDmThread(
 ): Promise<void> {
   if (opts.allowOwnThread && context?.threadId === threadId) return;
   const thread = await Threads.findById(threadId);
-  if (thread?.kind !== 'dm') return;
+  if (thread?.kind !== 'home') return;
   throw new Error(
-    `${toolName}: ${threadId} is a direct-message thread. Use thread op:"dm_read" to read it ` +
-      `and op:"dm_send" to message the other party; it cannot be read, posted to, updated or deleted here.`
+    `${toolName}: ${threadId} is a home thread, private to its agent and the user; ` +
+      `it cannot be read, posted to, updated or deleted here.`
   );
 }

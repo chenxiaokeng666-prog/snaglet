@@ -8,7 +8,6 @@ import { agentService } from '@server/services/AgentService';
 import { setSession } from '../store';
 import { listPendingClarifications } from '../clarification';
 import { listPendingToolConfirmations } from '../confirmation';
-import { isThreadCompacting } from './compactHandlers';
 import { liveRunStatuses } from './chatHelpers/agentStatusEvents';
 import { logger } from '@server/config/logger';
 import type { SocketSessionCreateMsg } from '@snaglet/shared/types';
@@ -164,7 +163,6 @@ export function registerSessionHandlers(): void {
           participantAgentIds: resolvedParticipantAgentIds,
           activeAgentIds: activeAgentIds.length > 0 ? activeAgentIds : undefined,
           activeAgentStatuses: liveStatuses.size > 0 ? Object.fromEntries(liveStatuses) : undefined,
-          compacting: isThreadCompacting(threadId) || undefined,
         },
       });
 

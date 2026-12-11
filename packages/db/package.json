@@ -1,6 +1,6 @@
 {
   "name": "@snaglet/db",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": true,
   "license": "MIT",
   "description": "Type-safe SQL data layer for managed and external PostgreSQL",

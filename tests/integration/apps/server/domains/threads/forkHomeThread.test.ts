@@ -3,7 +3,7 @@
  * a real database. The copy is faithful and atomic: order, authors, original
  * timestamps and message metadata are kept; runs and agent_activity_log are
  * copied with run_id remapped; placement works with or without a project; empty
- * and non-DM threads are refused (400); a mid-copy failure rolls everything
+ * and regular threads are refused (400); a mid-copy failure rolls everything
  * back; the source thread is left as it was. Only the socket fan-out and hook
  * bus are stubbed, as in threadCreateAtomic.test.ts.
  */
@@ -24,10 +24,9 @@ import { errorHandler } from '@server/middleware';
 import { registerForkRoutes } from '@server/domains/threads/handlers/forkHandlers';
 import { hooks } from '@server/services/HookService';
 import { wsService } from '@server/services/WebSocketService';
-import { DmService } from '@server/services/dm/DmService';
+import { HomeThreadService } from '@server/services/homeThread/HomeThreadService';
 
 const AGENT_ID = 'fork-agent-a';
-const AGENT_B_ID = 'fork-agent-b';
 
 let app: express.Application;
 let userId: string;
@@ -35,8 +34,6 @@ let userId: string;
 beforeAll(async () => {
   if (!(await Agents.findById(AGENT_ID)))
     await Agents.create({ id: AGENT_ID, name: 'Fork Agent A' });
-  if (!(await Agents.findById(AGENT_B_ID)))
-    await Agents.create({ id: AGENT_B_ID, name: 'Fork Agent B' });
   userId = (await Users.getOrCreateLocalUser()).id;
 
   const instance = express();
@@ -63,17 +60,18 @@ const db = () => getDb();
 let threadSeq = 0;
 
 /**
- * Create a home DM thread for a fresh agent each call, so every test gets its
- * own thread (a user↔agent pair is deduped by DmService, so reusing an agent
- * would reuse the thread and collide on re-seed).
+ * Create a fresh agent with its home thread each call, so every test gets its
+ * own thread (an agent has one home thread, so reusing an agent would reuse
+ * the thread and collide on re-seed).
  */
 async function createHomeThread(): Promise<string> {
   threadSeq += 1;
   const agentId = `fork-home-agent-${threadSeq}`;
-  if (!(await Agents.findById(agentId)))
-    await Agents.create({ id: agentId, name: `Fork Agent A ${threadSeq}` });
-  const thread = await DmService.findOrCreate({ kind: 'user', userId }, { kind: 'agent', agentId });
-  return thread.id;
+  const name = `Fork Agent A ${threadSeq}`;
+  const agent = await Agents.createWith({ id: agentId, name }, (tx) =>
+    HomeThreadService.createForAgent({ id: agentId, name }, tx)
+  );
+  return (await Threads.findHomeThread(agent.id))!.id;
 }
 
 /** The agent participant of a home thread created by {@link createHomeThread}. */
@@ -295,28 +293,11 @@ describe('POST /api/threads/:id/fork', () => {
     expect(after.rows[0]!.n).toBe(before.rows[0]!.n);
   });
 
-  it('refuses a regular (non-DM) thread with 400', async () => {
+  it('refuses a regular thread with 400', async () => {
     const chat = await Threads.create({ id: `fork-chat-${Date.now()}`, title: 'Regular thread' });
     const res = await request(app).post(`/api/threads/${chat.id}/fork`).send({ title: 'Nope' });
     expect(res.status).toBe(400);
-    expect(res.body.error.message).toMatch(/regular thread|home thread or DM/i);
-  });
-
-  it('refuses an agent-to-agent DM (no human member) with 400', async () => {
-    const dm = await DmService.findOrCreate(
-      { kind: 'agent', agentId: AGENT_ID },
-      { kind: 'agent', agentId: AGENT_B_ID }
-    );
-    await seedMessage(dm.id, {
-      id: `fork-aa-msg-${dm.id}`,
-      role: 'assistant',
-      content: 'hi peer',
-      agentId: AGENT_ID,
-      createdAt: '2026-11-06T10:00:00.000Z',
-    });
-    const res = await request(app).post(`/api/threads/${dm.id}/fork`).send({ title: 'Nope' });
-    expect(res.status).toBe(400);
-    expect(res.body.error.message).toMatch(/human member|home thread/i);
+    expect(res.body.error.message).toMatch(/Only a home thread can be forked/);
   });
 
   it('rolls back the whole copy when a write fails mid-way (no new thread)', async () => {

@@ -29,7 +29,7 @@ const registry = [
   reg('other', 'personal'),
   reg('override', 'personal', 'snaglet-search'),
   reg('b-search', 'builtin', 'snaglet-search'),
-  reg('b-dms', 'builtin', 'snaglet-agent-collab'),
+  reg('b-collab', 'builtin', 'snaglet-agent-collab'),
 ];
 
 /** Assignment rows keyed by `${agentId}|${threadId ?? ''}`. */
@@ -126,12 +126,12 @@ describe('SkillAssignmentService and built-in skills', () => {
   });
 
   it('listGeneral leaves out a built-in assigned before this rule', async () => {
-    store.set(key('agent', null), ['b-dms', 'mine']);
+    store.set(key('agent', null), ['b-collab', 'mine']);
     expect(await SkillAssignmentService.listGeneral('agent')).toEqual(['mine']);
   });
 
   it('thread state shows no built-in in picks, defaults or the resolved lists', async () => {
-    store.set(key('agent', null), ['b-dms', 'mine']);
+    store.set(key('agent', null), ['b-collab', 'mine']);
     store.set(key('agent', 't1'), ['b-search', 'other']);
     mode = 'add';
     const state = await SkillAssignmentService.getThreadState('t1', 'agent');

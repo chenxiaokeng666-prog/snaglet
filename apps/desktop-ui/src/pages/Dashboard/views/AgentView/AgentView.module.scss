@@ -37,7 +37,7 @@
   overflow-y: hidden;
 }
 
-// Preview on Direct messages: the modal gives the card its full height, the
+// Preview on Home: the modal gives the card its full height, the
 // shell fills it like a pane and the chat takes what is left under the header.
 // On a very short window the chat keeps a usable minimum and the shell scrolls
 // instead of squeezing it.
@@ -157,8 +157,8 @@
   padding-bottom: 0;
 }
 
-// Direct messages in a pane: a list beside a reading pane needs more than the
-// 760px column. The preview modal keeps the column, aligned with the tabs.
+// Home in a pane: a full chat reads better wider than the 760px settings
+// column. The preview modal keeps the column, aligned with the tabs.
 .panelWide {
   max-width: none;
 }
@@ -224,13 +224,6 @@
 
 .advancedBody {
   margin-top: 8px;
-}
-
-// The Direct messages switch, with its save error beside it.
-.switchLine {
-  display: flex;
-  align-items: center;
-  gap: 10px;
 }
 
 // A change made somewhere else (another agent, an automation, another window)

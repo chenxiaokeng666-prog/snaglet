@@ -92,7 +92,7 @@ $frame-height: min(window-vh(80), calc(#{window-dvh(100)} - 2 * var(--overlay-pa
     flex: 0 0 auto;
   }
 
-  // A tab that fills its host (Direct messages: a chat whose messages scroll
+  // A tab that fills its host (Home: a chat whose messages scroll
   // and whose composer sits at the bottom) has no content height to flow to:
   // the card takes the full frame height and the view fills the body again.
   &:has([data-fills-host]) {

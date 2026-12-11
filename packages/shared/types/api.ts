@@ -5,6 +5,19 @@
 import type { CursorSpec } from '../cursor/types';
 
 /**
+ * An agent's home thread as one local user sees it
+ * (`GET /api/agents/:id/home-thread`).
+ */
+export interface HomeThreadSummary {
+  id: string;
+  title: string;
+  agentId: string;
+  /** Messages from anyone but the user, newer than the user's read cursor. */
+  unread: number;
+  lastMessageAt: string | null;
+}
+
+/**
  * Core agent domain node returned from the agents API.
  */
 export interface SnagletAgent {
@@ -43,8 +56,6 @@ export interface SnagletAgent {
    * Intended for small-context models that can't afford the full core catalog.
    */
   toolAccessAdvertiseAllowedOnly?: boolean;
-  /** Whether other parties may DM this agent (agents.dm_enabled); absent reads as on. */
-  dmEnabled?: boolean;
   /** MCP server ids enabled for this agent (per-agent enablement; live tools). */
   mcpServers: string[] | null;
   toolOverrides: Record<string, unknown> | null;

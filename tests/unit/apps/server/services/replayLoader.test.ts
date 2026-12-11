@@ -87,65 +87,6 @@ describe('replay loader activity window', () => {
   });
 });
 
-describe('replay loader skips the stored thread-summary activity row', () => {
-  const summaryRow = (id: string, runId: string): AgentActivityLogRow => ({
-    ...rows(1)[0]!,
-    id,
-    runId,
-    tool: 'thread_summary',
-    toolOutput: { summary: 'SUMMARY-BODY', messages_covered: 12, model_used: 'test/model' },
-    createdAt: new Date(Date.UTC(2026, 0, 2)).toISOString(),
-  });
-
-  it('never replays it as a tool call, and a run with only that row has no activity', async () => {
-    const real = {
-      ...rows(1)[0]!,
-      id: 'activity-real',
-      runId: 'run-1',
-      toolOutput: { content: 'REAL' },
-    };
-    const data = [
-      real,
-      summaryRow('activity-summary-1', 'run-1'),
-      summaryRow('activity-summary-2', 'run-2'),
-    ];
-    const query = mockQuery(data);
-    try {
-      const source = await loadReplaySource('thread-1111111111111-aaaaaaaaa');
-      const kept = [...source.activityByRun.values()].flat().map((r) => r.id);
-      expect(kept).toEqual(['activity-real']);
-      expect(source.activityByRun.has('run-2')).toBe(false);
-      const payload = assembleAgentPayload({
-        perceivingAgentId: 'test-agent-a',
-        messages: [],
-        runs: [
-          {
-            id: 'run-1',
-            agentId: 'test-agent-a',
-            startedAt: real.createdAt,
-            finishedAt: null,
-            status: 'failed',
-          },
-          {
-            id: 'run-2',
-            agentId: 'test-agent-a',
-            startedAt: real.createdAt,
-            finishedAt: null,
-            status: 'failed',
-          },
-        ],
-        activityByRun: source.activityByRun,
-      });
-      const text = JSON.stringify(payload);
-      expect(text).toContain('REAL');
-      expect(text).not.toContain('thread_summary');
-      expect(text).not.toContain('SUMMARY-BODY');
-    } finally {
-      query.mockRestore();
-    }
-  });
-});
-
 describe('buildReplayPayload applies the newest compaction for the agent', () => {
   const row = (n: number) =>
     ({

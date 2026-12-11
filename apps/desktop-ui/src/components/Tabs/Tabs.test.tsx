@@ -11,7 +11,7 @@ function block(selector: string): string {
   return scss.slice(start, scss.indexOf('\n}', start));
 }
 
-const LABELS = ['Overview', 'Behavior', 'Capabilities', 'Memories', 'Direct messages', 'Logs'];
+const LABELS = ['Overview', 'Behavior', 'Capabilities', 'Memories', 'Home', 'Logs'];
 
 function strip(value: string, orientation: 'horizontal' | 'vertical' = 'horizontal') {
   return (

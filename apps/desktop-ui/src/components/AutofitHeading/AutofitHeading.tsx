@@ -1,5 +1,5 @@
 import { createElement, useRef, type FC, type JSX, type ReactNode } from 'react';
-import { useAutofitText, type AlignX, type AlignY, type WrapOption } from 'autofit-text';
+import { useAutofitText, type AlignX, type AlignY } from 'autofit-text';
 import { TYPE_SCALE } from '@desktop/styles/typeScale';
 
 /**
@@ -25,10 +25,6 @@ export interface AutofitHeadingProps {
   as?: keyof JSX.IntrinsicElements;
   /** Class for the inner text element (carries font-family / weight / color). */
   className?: string;
-  /** Class for the outer measuring box (defaults to full-width block). */
-  boxClassName?: string;
-  /** Wrapping behavior forwarded to autofit-text (default: never wrap). */
-  wrap?: WrapOption;
   /**
    * Opt into hook-controlled horizontal placement. Omit (default) to keep
    * the text in normal flow so your own CSS (`text-align`) positions it —
@@ -60,8 +56,6 @@ export const AutofitHeading: FC<AutofitHeadingProps> = ({
   variant = 'title',
   as = 'span',
   className,
-  boxClassName,
-  wrap = false,
   alignX,
   alignY,
   title,
@@ -74,7 +68,7 @@ export const AutofitHeading: FC<AutofitHeadingProps> = ({
     textRef,
     boxRef,
     {
-      wrap,
+      wrap: false,
       minFontSize: min,
       maxFontSize: max,
       ...(alignX ? { alignX } : {}),
@@ -87,7 +81,6 @@ export const AutofitHeading: FC<AutofitHeadingProps> = ({
     'span',
     {
       ref: boxRef,
-      className: boxClassName,
       // The box fills its parent's inline space so the fit has a width to
       // measure against; block so it doesn't collapse to content width.
       style: { display: 'block', width: '100%', minWidth: 0 },

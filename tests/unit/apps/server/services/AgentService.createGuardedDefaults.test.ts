@@ -20,12 +20,19 @@ const mockFindAgentById = jest.fn();
 const mockFindAgentByName = jest.fn();
 const mockCreateAgent = jest.fn();
 
+// The agent row and its home thread commit together; the row is what these
+// tests check, so createWith hands it to the create mock.
+jest.mock('@server/services/homeThread/HomeThreadService', () => ({
+  HomeThreadService: { createForAgent: jest.fn(async () => undefined) },
+}));
+
 jest.mock('@snaglet/db/tables/agents', () => ({
   Agents: {
     list: mockListAgents,
     findById: mockFindAgentById,
     findByName: mockFindAgentByName,
     create: mockCreateAgent,
+    createWith: (input: unknown) => mockCreateAgent(input),
   },
 }));
 

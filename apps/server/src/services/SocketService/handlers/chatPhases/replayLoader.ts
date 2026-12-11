@@ -9,10 +9,9 @@ import { Messages, type MessageRow } from '@snaglet/db/tables/messages';
 import { Runs } from '@snaglet/db/tables/runs';
 import { AgentActivityLog } from '@snaglet/db/tables/agent_activity_log';
 import {
-  isSummaryBookkeepingActivity,
   loadLatestCompaction,
   type CompactionRecord,
-} from '@server/services/summary/compactionRecord';
+} from '@server/services/compaction/compactionRecord';
 import { Agents } from '@snaglet/db/tables/agents';
 import { ThreadParticipants } from '@snaglet/db/tables/thread_participants';
 import { Users } from '@snaglet/db/tables/users';
@@ -362,8 +361,6 @@ function normalizeReplaySource(
   const activityByRun = new Map<string, ReplayActivityRow[]>();
   for (const a of activityRows) {
     if (!a.runId) continue;
-    // A generated summary is logged for the UI, not called by the agent.
-    if (isSummaryBookkeepingActivity(a)) continue;
     const list = activityByRun.get(a.runId);
     const row: ReplayActivityRow = {
       id: a.id,

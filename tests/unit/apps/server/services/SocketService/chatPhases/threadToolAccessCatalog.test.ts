@@ -55,9 +55,6 @@ jest.mock('@server/services/ContextWindowService', () => ({
   resolveContextBudget: async () => ({ maxInputTokens: 100_000, cacheTtl: '1h' }),
   findCurrentRunBoundary: (messages: unknown[]) => messages.length,
 }));
-jest.mock('@server/services/SummaryService', () => ({
-  summaryService: { getThreadSummary: async () => null, getSummariesForThread: async () => [] },
-}));
 jest.mock('@server/services/settings', () => ({ settingsService: { read: async () => 12 } }));
 jest.mock('@server/services/settings/categories/budget', () => ({ budgetSettings: {} }));
 jest.mock('@server/services/settings/categories/tool', () => ({

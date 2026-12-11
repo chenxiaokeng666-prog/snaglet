@@ -156,14 +156,6 @@ class ProjectModelClass {
     return rows[0] ? mapProjectRow(rows[0]) : null;
   }
 
-  async findByName(name: string): Promise<ProjectRow | null> {
-    const { rows } = await getDb().query<ProjectRawRow>(
-      `${PROJECT_SELECT} AND c.name = $1 ORDER BY n.updated_at DESC LIMIT 1`,
-      [name]
-    );
-    return rows[0] ? mapProjectRow(rows[0]) : null;
-  }
-
   async listAll(runner: NodeRunner = getDb()): Promise<ProjectRow[]> {
     const { rows } = await runner.query<ProjectRawRow>(`${PROJECT_SELECT} ORDER BY c.name ASC`);
     return rows.map(mapProjectRow);

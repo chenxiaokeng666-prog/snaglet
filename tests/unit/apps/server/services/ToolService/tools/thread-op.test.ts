@@ -128,7 +128,7 @@ describe('thread(op) definition', () => {
     properties: Record<string, { enum?: unknown[] }>;
   };
 
-  it('declares the eight thread ops plus the three dm ops, op required', () => {
+  it('declares the eight thread ops, op required', () => {
     expect(schema.required).toEqual(['op']);
     expect(schema.properties.op.enum).toEqual([
       'send',
@@ -139,9 +139,6 @@ describe('thread(op) definition', () => {
       'remove_agents',
       'delete',
       'leave',
-      'dm_send',
-      'dm_list',
-      'dm_read',
     ]);
   });
 
@@ -180,7 +177,7 @@ describe('thread(op) definition', () => {
 
   it('lists the everyday fields and leaves only the rarely used admin fields unlisted', () => {
     expect(Object.keys(definition.unlisted_params ?? {}).sort()).toEqual(
-      ['all', 'system_prompt', 'thread', 'to'].sort()
+      ['system_prompt', 'thread'].sort()
     );
     // send/read/create stay fully advertised.
     for (const field of ['content', 'id', 'title', 'agent_ids', 'dispatch_mode']) {

@@ -1,9 +1,10 @@
 /**
- * ThreadPane — a `thread` pane selection renders ChatView, except for a DM
- * thread (`kind = 'dm'`), which gets the DM reading pane wherever it was
+ * ThreadPane — a `thread` pane selection renders ChatView, except for a home
+ * thread (`kind = 'home'`), which gets the home thread view wherever it was
  * opened from: the notification bell, a thread chip, an agent's
- * navigate_pane, a restored layout. The DM pane marks it read; the chat view
- * would not, and would offer a composer and participant controls on a DM pair.
+ * navigate_pane, a restored layout. The home thread view marks it read; the
+ * chat view would not, and would offer participant controls on a thread whose
+ * one agent is fixed.
  */
 import { render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -19,7 +20,7 @@ vi.hoisted(() => {
 const api = vi.hoisted(() => ({
   getThread: vi.fn(),
   listParticipants: vi.fn(),
-  markDmRead: vi.fn(),
+  markRead: vi.fn(),
   listAgents: vi.fn(),
   getUser: vi.fn(),
 }));
@@ -33,7 +34,7 @@ vi.mock('@desktop/utils/api', async (importOriginal) => {
       ...actual.threadsApi,
       get: (threadId: string) => api.getThread(threadId),
       listParticipants: (threadId: string) => api.listParticipants(threadId),
-      markDmRead: (threadId: string) => api.markDmRead(threadId),
+      markRead: (threadId: string) => api.markRead(threadId),
     },
   };
 });
@@ -47,7 +48,7 @@ vi.mock('./ChatView', () => ({
 const stream = vi.hoisted(() => ({ current: null as UseChatStreamResult | null }));
 vi.mock('./ChatView/hooks/useChatStream', () => ({ useChatStream: () => stream.current }));
 vi.mock('./ChatView/Composer/Composer', () => ({
-  Composer: () => <div data-testid="dm-composer" />,
+  Composer: () => <div data-testid="home-composer" />,
 }));
 vi.mock('@desktop/ws/useWs', () => ({
   useWs: () => ({ addMessageListener: () => () => {} }),
@@ -95,7 +96,7 @@ function chatStream(): UseChatStreamResult {
   } as UseChatStreamResult;
 }
 
-function thread(id: string, kind?: 'chat' | 'dm'): ThreadSummary {
+function thread(id: string, kind?: 'chat' | 'home'): ThreadSummary {
   return { id, title: 'Test thread', ...(kind ? { kind } : {}) } as ThreadSummary;
 }
 
@@ -106,20 +107,20 @@ beforeEach(() => {
     { id: 'participant-agent', kind: 'agent', agentId: AGENT_A } as ThreadParticipant,
     { id: 'participant-user', kind: 'user', agentId: '' } as ThreadParticipant,
   ]);
-  api.markDmRead.mockResolvedValue(null);
+  api.markRead.mockResolvedValue(null);
   api.listAgents.mockResolvedValue([{ id: AGENT_A, name: 'Test Agent A' } as SnagletAgent]);
   api.getUser.mockResolvedValue({ id: 'user-1', name: 'Test User' });
 });
 
 describe('ThreadPane', () => {
-  it('opens a DM thread in the DM reading pane, which marks it read', async () => {
-    const threadId = 'thread-dm-1111111111111-aaaaaaaaa';
-    api.getThread.mockResolvedValue(thread(threadId, 'dm'));
+  it('opens a home thread in the home thread view, which marks it read', async () => {
+    const threadId = 'thread-home-1111111111111-aaaaaaaaa';
+    api.getThread.mockResolvedValue(thread(threadId, 'home'));
     render(<ThreadPane selection={{ kind: 'thread', thread_id: threadId }} />);
 
-    await waitFor(() => expect(api.markDmRead).toHaveBeenCalledWith(threadId));
+    await waitFor(() => expect(api.markRead).toHaveBeenCalledWith(threadId));
     expect(screen.queryByTestId('chat-view')).toBeNull();
-    expect(await screen.findByTestId('dm-composer')).toBeInTheDocument();
+    expect(await screen.findByTestId('home-composer')).toBeInTheDocument();
   });
 
   it('opens an ordinary thread in the chat view', async () => {
@@ -128,7 +129,7 @@ describe('ThreadPane', () => {
     render(<ThreadPane selection={{ kind: 'thread', thread_id: threadId }} />);
 
     expect(await screen.findByTestId('chat-view')).toHaveTextContent(`chat ${threadId}`);
-    expect(api.markDmRead).not.toHaveBeenCalled();
+    expect(api.markRead).not.toHaveBeenCalled();
   });
 
   it('shows a tree-hydrated thread in the chat view at once', () => {

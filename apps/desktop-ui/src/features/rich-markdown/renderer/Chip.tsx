@@ -53,9 +53,6 @@ interface ChipProps {
   /** Render the link/include toggle, for a host that owns the markdown.
    *  Default false: read-only surfaces (chat messages, previews) show none. */
   showIncludeToggle?: boolean;
-  /** Called from the chip's "×" button to strip it from the source. The
-   *  button shows only when this is set. */
-  onRemove?: (href: string) => void;
   interactive?: boolean;
   draggable?: boolean;
   knownEntryName?: string;
@@ -91,7 +88,7 @@ function toWikiKind(kind: string): WikiNodeKind | null {
 
 /**
  * Node-reference chip: an `<a class="md-chip md-chip-{kind}">` with title,
- * ancestor path and optional include toggle, copy and remove buttons. A click
+ * ancestor path and optional include toggle and copy buttons. A click
  * opens the node's preview in place; the `<a>` never navigates. Toggle clicks
  * and shift-clicks bubble to the host surface, which owns the markdown.
  */
@@ -104,7 +101,6 @@ export const Chip: FC<ChipProps> = ({
   anchor,
   include = false,
   showIncludeToggle = false,
-  onRemove,
   interactive = true,
   draggable = true,
   knownEntryName,
@@ -178,13 +174,6 @@ export const Chip: FC<ChipProps> = ({
   const onClick = (e: MouseEvent<HTMLAnchorElement>) => {
     // Chip hrefs (`doc-…`, `doc:uuid`) aren't real URLs; never navigate.
     e.preventDefault();
-    // Remove button. Stop propagation so the host's toggle handler doesn't
-    // also fire.
-    if ((e.target as Element).closest?.('.md-chip-remove')) {
-      e.stopPropagation();
-      if (onRemove) onRemove(href);
-      return;
-    }
     // Files copy their native path; workspace references retain their chip syntax.
     if ((e.target as Element).closest?.('.md-chip-copy')) {
       e.stopPropagation();
@@ -324,17 +313,6 @@ export const Chip: FC<ChipProps> = ({
           >
             {copied ? '✓' : '⧉'}
           </span>
-          {onRemove && (
-            <span
-              className="md-chip-remove"
-              role="button"
-              tabIndex={-1}
-              aria-label="Remove link"
-              title="Remove this link from the text"
-            >
-              ×
-            </span>
-          )}
         </span>
       </a>
       {clickedFile && kind === 'file' && (

@@ -15,7 +15,7 @@
  * its name slug as its id.
  */
 import { getDb, transaction, type DbQueryable } from '@snaglet/db/db';
-import { quoteIdentifier } from '@snaglet/db/sql-utils';
+import { likeLiteral, quoteIdentifier } from '@snaglet/db/sql-utils';
 import {
   CUSTOM_TABLES_SCHEMA,
   type TableCatalogRow,
@@ -171,11 +171,6 @@ export function itemTitleMatch(
   return `EXISTS (SELECT 1 FROM ${source.from}
                    WHERE ${source.where} AND ${source.spine}.id ${link}
                      AND (${source.title}) ILIKE ${pattern} ESCAPE '\\')`;
-}
-
-/** `value` as a literal ILIKE pattern body: `\`, `%` and `_` escaped. */
-function likeLiteral(value: string): string {
-  return value.replace(/[\\%_]/g, '\\$&');
 }
 
 /**

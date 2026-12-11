@@ -5,18 +5,18 @@
  */
 
 import { describe, expect, it } from '@jest/globals';
-import { applySummaryQualityFloor } from '@server/services/summary/summaryQualityFloor';
+import { checkSummaryQuality } from '@server/services/summary/summaryQualityFloor';
 
-describe('applySummaryQualityFloor', () => {
+describe('checkSummaryQuality', () => {
   it('accepts a normal narrative summary', () => {
     const text =
       'The user asked the agent to refactor the search module. The agent proposed a plan, ' +
       'the user approved it, and the agent completed the first two steps. Next step: tests.';
-    expect(applySummaryQualityFloor(text)).toEqual({ ok: true, text });
+    expect(checkSummaryQuality(text)).toEqual({ ok: true, text });
   });
 
   it('strips a leading "Summary:" label', () => {
-    const verdict = applySummaryQualityFloor(
+    const verdict = checkSummaryQuality(
       'Summary: The team agreed to ship on Friday after fixing the login bug.'
     );
     expect(verdict).toEqual({
@@ -26,14 +26,14 @@ describe('applySummaryQualityFloor', () => {
   });
 
   it('rejects empty output', () => {
-    expect(applySummaryQualityFloor('   \n ')).toMatchObject({
+    expect(checkSummaryQuality('   \n ')).toMatchObject({
       ok: false,
       problem: 'empty output',
     });
   });
 
   it('rejects too-short output', () => {
-    expect(applySummaryQualityFloor('Chat happened.')).toMatchObject({
+    expect(checkSummaryQuality('Chat happened.')).toMatchObject({
       ok: false,
       problem: expect.stringContaining('too short'),
     });
@@ -46,7 +46,7 @@ describe('applySummaryQualityFloor', () => {
       'As an AI, I do not have access to the previous conversation you mentioned.',
       'There is no conversation provided for me to summarize in this request.',
     ]) {
-      expect(applySummaryQualityFloor(refusal)).toMatchObject({
+      expect(checkSummaryQuality(refusal)).toMatchObject({
         ok: false,
         problem: expect.stringContaining('refusal'),
       });
@@ -57,14 +57,12 @@ describe('applySummaryQualityFloor', () => {
     const text =
       'The agent explained that it cannot access the private repo and the user granted access. ' +
       'They then reviewed the failing tests together and fixed two of them.';
-    expect(applySummaryQualityFloor(text).ok).toBe(true);
+    expect(checkSummaryQuality(text).ok).toBe(true);
   });
 
   it('rejects mid-sentence truncation (token-limit cut)', () => {
     expect(
-      applySummaryQualityFloor(
-        'The user and the agent discussed the deployment pipeline and decided to'
-      )
+      checkSummaryQuality('The user and the agent discussed the deployment pipeline and decided to')
     ).toMatchObject({ ok: false, problem: expect.stringContaining('truncated') });
   });
 
@@ -73,7 +71,7 @@ describe('applySummaryQualityFloor', () => {
   // local/Ollama path where the ending check stands alone.
   it('rejects a cut right after an opening backtick', () => {
     expect(
-      applySummaryQualityFloor(
+      checkSummaryQuality(
         'The agent timeout work was restructured into smaller steps. Backlog row `'
       )
     ).toMatchObject({ ok: false, problem: expect.stringContaining('truncated') });
@@ -81,7 +79,7 @@ describe('applySummaryQualityFloor', () => {
 
   it('rejects an unbalanced inline code span', () => {
     expect(
-      applySummaryQualityFloor(
+      checkSummaryQuality(
         'The agent logged the bug and claimed it. The row is `row-0001 and the fix is pending.'
       )
     ).toMatchObject({ ok: false, problem: expect.stringContaining('unbalanced backticks') });
@@ -89,13 +87,13 @@ describe('applySummaryQualityFloor', () => {
 
   it('rejects an unclosed fenced code block', () => {
     expect(
-      applySummaryQualityFloor('The fix was drafted as follows.\n```ts\nconst cap = 2048;')
+      checkSummaryQuality('The fix was drafted as follows.\n```ts\nconst cap = 2048;')
     ).toMatchObject({ ok: false, problem: expect.stringContaining('fenced code block') });
   });
 
   it.each(['*', '**', '_'])('rejects a dangling %s marker', (marker) => {
     expect(
-      applySummaryQualityFloor(
+      checkSummaryQuality(
         `The team reviewed the search routing plan and the next steps were ${marker}`
       )
     ).toMatchObject({ ok: false, problem: expect.stringContaining('truncated') });
@@ -108,28 +106,28 @@ describe('applySummaryQualityFloor', () => {
       'The migration remains **dev only**',
       'The id field is named `doc_id`',
     ]) {
-      expect(applySummaryQualityFloor(text)).toMatchObject({ ok: true });
+      expect(checkSummaryQuality(text)).toMatchObject({ ok: true });
     }
   });
 
   it('accepts structured notes ending on a path, but still rejects real cuts', () => {
     const notes = 'Goal: map the files.\nFacts:\n- base folder apps/server/src/services';
-    expect(applySummaryQualityFloor(notes).ok).toBe(false);
-    expect(applySummaryQualityFloor(notes, { structured: true })).toEqual({
+    expect(checkSummaryQuality(notes).ok).toBe(false);
+    expect(checkSummaryQuality(notes, { structured: true })).toEqual({
       ok: true,
       text: notes,
     });
-    expect(applySummaryQualityFloor(`${notes}\n- open: \``, { structured: true })).toMatchObject({
+    expect(checkSummaryQuality(`${notes}\n- open: \``, { structured: true })).toMatchObject({
       ok: false,
     });
-    expect(
-      applySummaryQualityFloor(notes, { structured: true, providerTruncated: true })
-    ).toMatchObject({ ok: false });
+    expect(checkSummaryQuality(notes, { structured: true, providerTruncated: true })).toMatchObject(
+      { ok: false }
+    );
   });
 
   it('rejects a provider-reported cap hit even when the ending looks clean', () => {
     expect(
-      applySummaryQualityFloor('Everything looked fine and the work was complete.', {
+      checkSummaryQuality('Everything looked fine and the work was complete.', {
         providerTruncated: true,
       })
     ).toMatchObject({ ok: false, problem: expect.stringContaining('output token cap') });
@@ -137,7 +135,7 @@ describe('applySummaryQualityFloor', () => {
 
   it('rejects over-length parroting', () => {
     const text = 'A sentence that repeats. '.repeat(500) + 'The end.';
-    expect(applySummaryQualityFloor(text)).toMatchObject({
+    expect(checkSummaryQuality(text)).toMatchObject({
       ok: false,
       problem: expect.stringContaining('too long'),
     });
@@ -145,7 +143,7 @@ describe('applySummaryQualityFloor', () => {
 
   it('respects custom bounds', () => {
     const text = 'Decisions were made about the roadmap and the next release date was fixed.';
-    expect(applySummaryQualityFloor(text, { minChars: 200 })).toMatchObject({ ok: false });
-    expect(applySummaryQualityFloor(text, { minChars: 10 }).ok).toBe(true);
+    expect(checkSummaryQuality(text, { minChars: 200 })).toMatchObject({ ok: false });
+    expect(checkSummaryQuality(text, { minChars: 10 }).ok).toBe(true);
   });
 });

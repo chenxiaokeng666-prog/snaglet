@@ -36,12 +36,6 @@ export interface ListOptions {
   columns?: string[];
 }
 
-/** Options for count queries. */
-export interface CountOptions {
-  where?: Record<string, FilterValue>;
-  schemaName?: string;
-}
-
 /** Definition passed to the Model constructor. */
 export interface ModelDefinition {
   /** The SQL table name. */
@@ -187,11 +181,6 @@ export class Model<
     this._reverseMap = snakeToCamelMap;
   }
 
-  /** Get the resolved column map (camel → snake). Lazy-safe for sync access after init. */
-  get columnMap(): ColumnMap {
-    return this._columnMap ?? this.columnMapOverrides;
-  }
-
   /** Get the resolved reverse map (snake → camel). */
   get reverseMap(): Record<string, string> {
     if (this._reverseMap) return this._reverseMap;
@@ -301,16 +290,6 @@ export class Model<
     return this.transformRow<Row>(rows[0]);
   }
 
-  /** Find a single row matching the given filters. */
-  async findOne(where: Record<string, FilterValue>): Promise<Row | null> {
-    await this.ensureColumnMap();
-    const filter = buildFilterClause(where);
-    // Replace unqualified column refs with table-qualified ones
-    const sql = `${this.buildSelect()}${filter.sql} LIMIT 1`;
-    const { rows } = await this.pool.query<QueryResultRow>(sql, filter.params);
-    return this.transformRow<Row>(rows[0]);
-  }
-
   /** List rows with optional filtering, sorting, and pagination. */
   async list(opts?: ListOptions): Promise<Row[]> {
     await this.ensureColumnMap();
@@ -325,17 +304,6 @@ export class Model<
     const sql = `${this.buildSelect(opts)}${filter.sql} ORDER BY ${orderCol} ${orderDir} LIMIT $${filter.nextIndex} OFFSET $${filter.nextIndex + 1}`;
     const { rows } = await this.pool.query<QueryResultRow>(sql, [...filter.params, limit, offset]);
     return this.transformRows<Row>(rows);
-  }
-
-  /** Count rows matching optional filters. */
-  async count(opts?: CountOptions): Promise<number> {
-    await this.ensureColumnMap();
-    const filter = buildFilterClause(opts?.where);
-    const schemaName = opts?.schemaName ?? this.schema;
-    const tableRef = `${quoteIdentifier(schemaName)}.${quoteIdentifier(this.table)}`;
-    const sql = `SELECT COUNT(*) AS count FROM ${tableRef} t${filter.sql}`;
-    const { rows } = await this.pool.query<{ count: string }>(sql, filter.params);
-    return parseInt(rows[0].count, 10);
   }
 
   /** Insert a new row and return it. */
@@ -373,35 +341,6 @@ export class Model<
     return (rowCount ?? 0) > 0;
   }
 
-  /** Upsert: insert or update on conflict. Returns the row. */
-  async upsert(
-    input: CreateInput,
-    conflictColumns: string[],
-    updateColumns?: string[]
-  ): Promise<Row> {
-    await this.ensureColumnMap();
-    const { columns, values, placeholders } = this.mapInput(input);
-    if (columns.length === 0) throw new Error('upsert() requires at least one field');
-
-    const conflict = conflictColumns.join(', ');
-    const toUpdate = updateColumns ?? columns.filter((c) => !conflictColumns.includes(c));
-
-    let onConflict: string;
-    if (toUpdate.length === 0) {
-      onConflict = 'ON CONFLICT DO NOTHING';
-    } else {
-      const updateSet = toUpdate.map((col) => `${col} = EXCLUDED.${col}`);
-      if (this.updatedAtCol) {
-        updateSet.push(`${this.updatedAtCol} = NOW()`);
-      }
-      onConflict = `ON CONFLICT (${conflict}) DO UPDATE SET ${updateSet.join(', ')}`;
-    }
-
-    const sql = `INSERT INTO ${this.qualifiedTable} (${columns.join(', ')}) VALUES (${placeholders.join(', ')}) ${onConflict} RETURNING *`;
-    const { rows } = await this.pool.query<QueryResultRow>(sql, values);
-    return this.transformRow<Row>(rows[0]) as Row;
-  }
-
   /**
    * Resolve the default ORDER BY column for read helpers.
    * Prefers createdAtCol, then updatedAtCol, then falls back to the primary key.
@@ -410,57 +349,6 @@ export class Model<
    */
   protected defaultOrderColumn(): string {
     return this.createdAtCol ?? this.updatedAtCol ?? this.primaryKey;
-  }
-
-  /** Get the N most recently created rows. */
-  async latest(n: number = 1, opts?: { where?: Record<string, FilterValue> }): Promise<Row[]> {
-    return this.list({
-      where: opts?.where,
-      orderBy: this.createdAtCol ?? this.defaultOrderColumn(),
-      order: 'DESC',
-      limit: n,
-    });
-  }
-
-  /** Get the N oldest rows. */
-  async oldest(n: number = 1, opts?: { where?: Record<string, FilterValue> }): Promise<Row[]> {
-    return this.list({
-      where: opts?.where,
-      orderBy: this.createdAtCol ?? this.defaultOrderColumn(),
-      order: 'ASC',
-      limit: n,
-    });
-  }
-
-  /** Get the N most recently updated rows. */
-  async recentlyUpdated(
-    n: number = 1,
-    opts?: { where?: Record<string, FilterValue> }
-  ): Promise<Row[]> {
-    return this.list({
-      where: opts?.where,
-      orderBy: this.updatedAtCol ?? this.defaultOrderColumn(),
-      order: 'DESC',
-      limit: n,
-    });
-  }
-
-  /** Check if a row with the given primary key exists. */
-  async exists(id: string | number): Promise<boolean> {
-    const sql = `SELECT 1 FROM ${this.qualifiedTable} t WHERE t.${quoteIdentifier(this.primaryKey)} = $1 LIMIT 1`;
-    const { rows } = await this.pool.query(sql, [id]);
-    return rows.length > 0;
-  }
-
-  /** Get all distinct values for a column, optionally filtered. */
-  async distinct(
-    column: string,
-    opts?: { where?: Record<string, FilterValue> }
-  ): Promise<unknown[]> {
-    const filter = buildFilterClause(opts?.where);
-    const sql = `SELECT DISTINCT ${quoteIdentifier(column)} FROM ${this.qualifiedTable} t${filter.sql} ORDER BY ${quoteIdentifier(column)} ASC`;
-    const { rows } = await this.pool.query(sql, filter.params);
-    return rows.map((r) => r[column]);
   }
 
   /**

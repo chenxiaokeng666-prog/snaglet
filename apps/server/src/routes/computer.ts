@@ -1,5 +1,3 @@
-import { resolveAgentCursor, type AgentCursorState } from '@snaglet/shared/constants/agentCursor';
-import { isEmotionId } from '@snaglet/shared/cursor';
 import { Router, Request, Response } from 'express';
 import { Agents } from '@snaglet/db/tables/agents';
 import { cursorClaimService } from '@server/services/CursorClaimService';
@@ -172,90 +170,6 @@ router.post('/approval', (req: Request, res: Response) => {
     return;
   }
   res.json({ ok: true });
-});
-
-/**
- * Dev only: play a short flower sequence so the overlay can be checked without an
- * agent. Pass `agentId` to move a real agent's flower (it then stays where it ends,
- * like a real cursor does); otherwise a made-up agent is used.
- */
-router.post('/demo', async (req: Request, res: Response) => {
-  if (process.env.NODE_ENV === 'production') {
-    res.status(404).json({ ok: false });
-    return;
-  }
-  const body = (req.body ?? {}) as {
-    name?: string;
-    flower?: string;
-    agentId?: string;
-    emotion?: string;
-  };
-  const row = body.agentId ? await Agents.findById(body.agentId).catch(() => null) : null;
-  const agent = row
-    ? {
-        id: row.id,
-        name: row.name,
-        cursor_flower: row.cursorFlower ?? null,
-        cursor_color: row.cursorColor ?? null,
-      }
-    : { id: 'demo-agent', name: body.name || 'Demo', cursor_flower: body.flower ?? null };
-  // `emotion` plays a single moment with that face (for example 'stumped') so it can
-  // be seen without a model run.
-  if (body.emotion && isEmotionId(body.emotion)) {
-    emitCursor(
-      agent,
-      'idle',
-      { x: 760, y: 420 },
-      'That did not work: element not found',
-      body.emotion
-    );
-    res.json({ ok: true, steps: 1, agent: agent.name, emotion: body.emotion });
-    return;
-  }
-  const steps: Array<[AgentCursorState, number, number, string]> = [
-    ['move', 300, 260, 'looking around'],
-    ['move', 760, 420, 'opening the calendar'],
-    ['click', 760, 420, 'clicking'],
-    ['move', 1100, 300, 'dragging to split'],
-    ['idle', 1100, 300, ''],
-  ];
-  steps.forEach(([state, x, y, label], i) => {
-    setTimeout(() => emitCursor(agent, state, { x, y }, label), i * 1500);
-  });
-  res.json({ ok: true, steps: steps.length, agent: agent.name });
-});
-
-/**
- * Dev only: raise a real approval request (the same service, events and app
- * card an agent's claim uses) for a made-up agent, so the prompt can be tried
- * without a model. It resolves with the answer; it never takes the cursor.
- */
-router.post('/demo-approval', async (req: Request, res: Response) => {
-  if (process.env.NODE_ENV === 'production') {
-    res.status(404).json({ ok: false });
-    return;
-  }
-  const body = (req.body ?? {}) as {
-    name?: string;
-    flower?: string;
-    kind?: 'cursor' | 'browser' | 'handoff';
-    profile?: string;
-    reason?: string;
-    timeoutMs?: number;
-  };
-  const kind = body.kind === 'browser' || body.kind === 'handoff' ? body.kind : 'cursor';
-  const { flower, color } = resolveAgentCursor('demo-agent', body.flower ?? null, null);
-  const outcome = await cursorApprovalService.requestApproval({
-    agentId: 'demo-agent',
-    name: body.name || 'Demo',
-    reason: body.reason ?? (kind === 'handoff' ? 'Finish signing in' : 'Open the calendar'),
-    flower,
-    color,
-    kind,
-    profile: kind === 'browser' ? (body.profile ?? 'main') : undefined,
-    timeoutMs: Math.min(Math.max(Number(body.timeoutMs) || 45_000, 1_000), 120_000),
-  });
-  res.json({ ok: true, outcome });
 });
 
 export default router;

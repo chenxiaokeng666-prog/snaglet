@@ -23,7 +23,7 @@ import { removeAgentParticipant } from '@server/domains/threads/removeAgentParti
 import { perThreadSetup } from './perThreadSetup';
 import type { ToolHandler, ToolHandlerContext } from '@server/services/ToolService/types';
 import {
-  assertNotDmThread,
+  assertNotHomeThread,
   resolveTargetThreadId,
   threadNotFoundError,
 } from '@server/services/ToolService/lib/targetThread';
@@ -56,7 +56,7 @@ function parseAgentIds(input: Record<string, unknown>, label: string): string[] 
   return [...new Set(raw.map((id) => (id as string).trim()))];
 }
 
-/** The target thread, refusing a DM (it keeps both its parties) and a helper's thread. */
+/** The target thread, refusing a home thread (private to its agent) and a helper's thread. */
 async function targetThread(
   input: Record<string, unknown>,
   context: ToolHandlerContext | undefined,
@@ -66,7 +66,7 @@ async function targetThread(
   const threadId = await resolveTargetThreadId(input, context, label);
   const thread = await Threads.findById(threadId);
   if (!thread) throw await threadNotFoundError(label, threadId, context);
-  await assertNotDmThread(label, threadId, context, { allowOwnThread: false });
+  await assertNotHomeThread(label, threadId, context, { allowOwnThread: false });
   // A subagent's thread belongs to that helper alone (same rule as the REST route).
   if (thread.parentThreadId) {
     throw new Error(`${label}: agents can't be ${verb} a subagent's thread.`);

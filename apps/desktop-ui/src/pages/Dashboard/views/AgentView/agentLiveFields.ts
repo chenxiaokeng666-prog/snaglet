@@ -19,7 +19,6 @@ export type AgentLiveField =
   | 'voice'
   | 'identity'
   | 'systemPrompt'
-  | 'dmEnabled'
   | 'tools'
   | 'mcpServers'
   | 'skills'
@@ -70,7 +69,6 @@ const ROW_FIELDS: Record<Exclude<AgentLiveField, 'skills'>, (agent: SnagletAgent
   voice: (a) => a.voice ?? null,
   identity: (a) => a.rawIdentity ?? a.identity ?? '',
   systemPrompt: (a) => a.rawSystemPrompt ?? a.systemPrompt ?? '',
-  dmEnabled: (a) => a.dmEnabled !== false,
   tools: (a) => [
     a.toolAccessMode ?? null,
     a.toolAccessAllowList ?? null,
@@ -110,7 +108,6 @@ const EVENT_KEY_FIELD: Record<string, AgentLiveField> = {
   voice: 'voice',
   identity: 'identity',
   systemPrompt: 'systemPrompt',
-  dmEnabled: 'dmEnabled',
   toolAccessMode: 'tools',
   toolAccessAllowList: 'tools',
   toolAccessDenyList: 'tools',

@@ -4,7 +4,7 @@
  * Mirrors the workspace-tool spawn contract (ToolExecutor.executeWorkspaceTool):
  * `node <built>` with a JSON payload on stdin and `SNAGLET_SERVER_URL` +
  * `SNAGLET_TOOL_CONTEXT_JSON` in a minimal allow-listed env, so a hook can call back
- * into the server via the vendored `@snaglet/sdk` exactly like a tool. Four extra
+ * into the server via the bundled `@snaglet/sdk` exactly like a tool. Four extra
  * guarantees make hooks safe as fire-and-forget observers:
  *
  *   - Per-hook timeout (default 30s): a hanging hook is SIGKILL'd and logged;

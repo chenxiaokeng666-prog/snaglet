@@ -54,8 +54,8 @@ export interface ThreadExecutionPurgeOptions {
    */
   keepsThreads?: boolean;
   /**
-   * The delete may take home threads (the user's DMs with an agent): the agent
-   * delete, since a DM is meaningless once one of its parties is gone, and the
+   * The delete may take home threads: the agent delete, since a home thread
+   * goes with its agent, and the
    * archive sweep, which only meets a home thread archived before archiving
    * one was refused. Every other delete refuses a home thread before anything
    * is deleted.
@@ -152,8 +152,7 @@ async function purgeReservedThreads(
     [threadIds]
   );
   // A fold is execution state too: replay applies its summary as the first message, so one left
-  // behind would put the conversation being purged straight back into the next prompt. (An
-  // ordinary digest is never replayed, so those stay unless the caller deletes them.) Removed
+  // behind would put the conversation being purged straight back into the next prompt. Removed
   // through the node spine, which cascades the row and its embeddings.
   await tx.query(
     `DELETE FROM public.nodes

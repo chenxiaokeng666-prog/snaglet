@@ -1,8 +1,7 @@
 /**
  * The persisted record of one in-run compaction: an agent_activity_log row on
  * the compacted run (actionType 'tool_call', tool RUN_COMPACTION_ACTIVITY_TOOL —
- * the action_type CHECK constraint admits no new kind without a migration, the
- * same reason the thread-summary activity row is a 'tool_call').
+ * the action_type CHECK constraint admits no new kind without a migration).
  *
  * A row on the run, not a thread_summaries version: it summarizes one run's
  * tool work, which no message watermark can describe, and it dies with that

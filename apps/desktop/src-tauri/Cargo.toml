@@ -1,6 +1,6 @@
 [package]
 name = "desktop"
-version = "1.0.2"
+version = "1.0.3"
 description = "Snaglet Desktop App"
 license = "MIT"
 authors = ["Snaglet contributors"]

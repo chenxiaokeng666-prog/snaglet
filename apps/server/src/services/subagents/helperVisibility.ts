@@ -5,9 +5,9 @@
  * `@snaglet/db/tables/threads/visibility` and `@snaglet/db/tables/agents/visibility`.
  *
  * `isHiddenThread` is the wider question the embedding gates ask: a helper
- * thread or a DM thread, per the shared `hiddenThreadRowSql`. It is
+ * thread or a home thread, per the shared `hiddenThreadRowSql`. It is
  * separate on purpose: notifications and subagent bookkeeping need the
- * helper-only answer (a DM still notifies).
+ * helper-only answer (a home thread still notifies).
  *
  * `threads.parent_thread_id`, `threads.kind` and `agents.parent_agent_id` are
  * set only when the row is created, and helper and thread ids are never
@@ -86,7 +86,7 @@ export function isHelperThread(threadId: string | null | undefined): Promise<boo
 
 /**
  * True when `threadId` is hidden from search and embeddings: a subagent helper
- * thread or a DM thread. The live embedding gates use this; keep
+ * thread or a home thread. The live embedding gates use this; keep
  * {@link isHelperThread} for helper-only questions.
  */
 export function isHiddenThread(threadId: string | null | undefined): Promise<boolean> {

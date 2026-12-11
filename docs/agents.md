@@ -9,13 +9,13 @@ its settings across every thread it joins.
 
 Open an agent from the **Agents** view.
 
-| Tab                 | What you set there                                      |
-| ------------------- | ------------------------------------------------------- |
-| **Overview**        | Model, voice and **Summary model**                      |
-| **Behavior**        | Identity, system prompt, and the Direct messages switch |
-| **Capabilities**    | Tools, skills and MCP servers                           |
-| **Memories**        | What the agent remembers ([Memories](./memories.md))    |
-| **Direct messages** | Your home thread with the agent, and its DMs            |
+| Tab              | What you set there                                                     |
+| ---------------- | ---------------------------------------------------------------------- |
+| **Overview**     | Model, voice and **Summary model**                                     |
+| **Behavior**     | Identity and system prompt                                             |
+| **Capabilities** | Tools, skills and MCP servers                                          |
+| **Memories**     | What the agent remembers ([Memories](./memories.md))                   |
+| **Home**         | Your home thread with the agent ([Threads](./threads.md#home-threads)) |
 
 - **Identity** is the agent's persona; **System prompt** is its instructions.
 - Either field can transclude a doc or one of its sections: `![title](doc-id#h=section)`. The
@@ -104,10 +104,10 @@ stable-to-volatile order, because provider prompt caching needs a byte-identical
 | 12  | `skillCatalogBlock`          | The `## Skills` list                            |
 | 13  | `threadSystemPromptBlock`    | Thread instructions: last for caching only      |
 
-- Per-turn data (coordinates, project, routing, recalled memories, unread DMs, a pointer to a
-  failed or stopped prior run) goes in the turn-context message
+- Per-turn data (coordinates, project, routing, recalled memories, a pointer to a failed or
+  stopped prior run) goes in the turn-context message
   (`SystemPromptComposer/composeTurnContextTail.ts`), after the history, never stored.
-- A helper gets the same blocks without handoff, routing, DM, Creating skills, ask-the-user or
+- A helper gets the same blocks without handoff, routing, Creating skills, ask-the-user or
   collaboration-skill text. Its `parentAgentId` never changes, so its prompt stays cache-stable.
 
 Rules for prompt changes:
@@ -129,10 +129,9 @@ a skill costs tokens only when used. Built-ins are `apps/server/builtin-skills/<
 
 | Skill                   | Role       | Covers                                    |
 | ----------------------- | ---------- | ----------------------------------------- |
-| `snaglet-agent-collab`  | hub        | The four ways to reach another agent      |
+| `snaglet-agent-collab`  | hub        | The three ways to reach another agent     |
 | `snaglet-group-threads` | leaf       | Peers in one thread                       |
 | `snaglet-other-threads` | leaf       | Agents in other threads, starting threads |
-| `snaglet-dms`           | leaf       | Direct messages                           |
 | `snaglet-search`        | standalone | Which search fits, reading long docs      |
 | `snaglet-projects`      | standalone | Projects and linked-folder search         |
 | `snaglet-sdk`           | standalone | Scripts, custom tools, hooks, automations |
@@ -157,8 +156,10 @@ tool (on demand, named in `## More built-in tools`) has ops `start`, `send`, `wa
   `packages/shared/constants/toolCatalog.ts`), and use the orchestrator's MCP connections,
   confirmation settings and credential.
 - **Results** arrive as one orchestrator-only event row in the parent thread. A running
-  orchestrator reads it at its next tool call; an idle one is woken. `wait` returns results inside
-  the turn.
+  orchestrator reads it at its next tool call; an idle one is woken. In a parallel
+  group thread it joins the live dispatch even while a peer is running. If the
+  dispatch cannot admit it, the wake waits for the thread to go idle; a deferral
+  that reaches 30 minutes is logged. `wait` returns results inside the turn.
 - **Cleanup**: a finished helper goes once its result is seen; a failed or paused one stays for
   `send`. Helpers idle for a day are swept.
 - **The rule**: no permission comes from the helper's own row or thread. Enforced by

@@ -358,9 +358,6 @@ export async function handleFinalReply(input: HandleFinalReplyInput): Promise<vo
       threadId: session.threadId,
     });
   }
-
-  // No thread digest here: the fold (historyCompactor) is the thread's only summary, saved to
-  // thread_summaries each time history is folded.
 }
 
 /**

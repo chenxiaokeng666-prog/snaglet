@@ -8,7 +8,7 @@ const mockPurgeAgent = jest.fn();
 const mockArchiveAgent = jest.fn();
 const mockRestoreAgent = jest.fn();
 const mockFindByProviderAndModelId = jest.fn();
-const mockListDmIdsForAgent = jest.fn();
+const mockFindHomeThread = jest.fn();
 const mockWithThreadExecutionPurge = jest.fn();
 const mockDeleteOfType = jest.fn();
 const mockListByAgent = jest.fn();
@@ -16,7 +16,7 @@ jest.mock('@snaglet/db/tables/thread_participants', () => ({
   ThreadParticipants: { listByAgent: (...a: unknown[]) => mockListByAgent(...a) },
 }));
 jest.mock('@snaglet/db/tables/threads', () => ({
-  Threads: { listDmIdsForAgent: (...a: unknown[]) => mockListDmIdsForAgent(...a) },
+  Threads: { findHomeThread: (...a: unknown[]) => mockFindHomeThread(...a) },
 }));
 jest.mock('@snaglet/db/tables/nodes', () => ({
   Nodes: { deleteOfType: (...a: unknown[]) => mockDeleteOfType(...a) },
@@ -35,12 +35,25 @@ jest.mock('@server/services/ThreadExecutionPurgeService', () => ({
   withThreadExecutionPurge: (...a: unknown[]) => mockWithThreadExecutionPurge(...a),
 }));
 
+// The agent row and its home thread commit together; the row is what these
+// tests check, so createWith hands it to the create mock.
+const AGENT_TX = { query: jest.fn() };
+const mockCreateHomeThread = jest.fn(async () => undefined);
+jest.mock('@server/services/homeThread/HomeThreadService', () => ({
+  HomeThreadService: { createForAgent: (...a: unknown[]) => mockCreateHomeThread(...a) },
+}));
+
 jest.mock('@snaglet/db/tables/agents', () => ({
   Agents: {
     list: mockListAgents,
     findById: mockFindAgentById,
     findByName: mockFindAgentByName,
     create: mockCreateAgent,
+    createWith: async (input: unknown, withAgent: (tx: unknown) => Promise<unknown>) => {
+      const row = await mockCreateAgent(input);
+      await withAgent(AGENT_TX);
+      return row;
+    },
     update: mockUpdateAgent,
     purge: mockPurgeAgent,
     archive: mockArchiveAgent,
@@ -89,7 +102,7 @@ describe('AgentService', () => {
     jest.clearAllMocks();
     // Ensure ensureDefaults doesn't try to seed by returning at least one agent
     mockListAgents.mockResolvedValue([makeAgentRow()]);
-    mockListDmIdsForAgent.mockResolvedValue([]);
+    mockFindHomeThread.mockResolvedValue([]);
     mockListByAgent.mockResolvedValue([]);
     // Model metadata check is advisory; resolve with full metadata to keep logs quiet
     mockFindByProviderAndModelId.mockResolvedValue({ maxOutputTokens: 8192 });
@@ -171,6 +184,17 @@ describe('AgentService', () => {
       );
       expect(agent.name).toBe('NewBot');
     });
+
+    it("creates the agent's home thread in the agent's own transaction", async () => {
+      mockFindAgentByName.mockResolvedValue(null);
+      mockFindAgentById.mockResolvedValue(null);
+      mockCreateAgent.mockResolvedValue(makeAgentRow({ id: 'newbot', name: 'NewBot' }));
+
+      await agentService.create({ name: 'NewBot' } as never);
+
+      expect(mockCreateHomeThread).toHaveBeenCalledTimes(1);
+      expect(mockCreateHomeThread).toHaveBeenCalledWith({ id: 'newbot', name: 'NewBot' }, AGENT_TX);
+    });
   });
 
   describe('purge (permanent delete; history moves to ghost)', () => {
@@ -207,8 +231,9 @@ describe('AgentService', () => {
     });
   });
 
-  describe('purge removes the agent DM threads', () => {
+  describe('purge removes the agent home thread', () => {
     const tx = { query: jest.fn() };
+    const home = { id: 'thread-home-1' };
     beforeEach(() => {
       mockWithThreadExecutionPurge.mockImplementation(async (...args: unknown[]) => {
         const op = args[1] as (ctx: { tx: unknown }) => Promise<void>;
@@ -216,10 +241,10 @@ describe('AgentService', () => {
       });
     });
 
-    it('deletes its DM threads before the agent row', async () => {
+    it('deletes its home thread before the agent row', async () => {
       const order: string[] = [];
       mockFindAgentById.mockResolvedValue(makeAgentRow({ id: 'a1' }));
-      mockListDmIdsForAgent.mockResolvedValue(['thread-dm-1', 'thread-dm-2']);
+      mockFindHomeThread.mockResolvedValue(home);
       mockDeleteOfType.mockImplementation(async (id: unknown) => {
         order.push(`delete:${String(id)}`);
       });
@@ -230,35 +255,34 @@ describe('AgentService', () => {
 
       await agentService.purge('a1');
 
-      // The one delete that may take the user's home thread with the agent.
+      // The one delete that may take a home thread.
+      expect(mockFindHomeThread).toHaveBeenCalledWith('a1');
       expect(mockWithThreadExecutionPurge).toHaveBeenCalledWith(
-        ['thread-dm-1', 'thread-dm-2'],
+        ['thread-home-1'],
         expect.any(Function),
         { allowsHomeThreads: true }
       );
-      expect(mockDeleteOfType).toHaveBeenCalledWith('thread-dm-1', 'thread', tx);
-      expect(order).toEqual(['delete:thread-dm-1', 'delete:thread-dm-2', 'purge']);
-      for (const id of ['thread-dm-1', 'thread-dm-2']) {
-        expect(mockEmitThreadDeleted).toHaveBeenCalledWith(id);
-        expect(mockEmitTreeNodeDeleted).toHaveBeenCalledWith(id, 'thread');
-      }
+      expect(mockDeleteOfType).toHaveBeenCalledWith('thread-home-1', 'thread', tx);
+      expect(order).toEqual(['delete:thread-home-1', 'purge']);
+      expect(mockEmitThreadDeleted).toHaveBeenCalledWith('thread-home-1');
+      expect(mockEmitTreeNodeDeleted).toHaveBeenCalledWith('thread-home-1', 'thread');
     });
 
-    it('fails the agent delete, leaving the agent, when a DM thread cannot be deleted', async () => {
+    it('fails the agent delete, leaving the agent, when the home thread cannot be deleted', async () => {
       mockFindAgentById.mockResolvedValue(makeAgentRow({ id: 'a1' }));
-      mockListDmIdsForAgent.mockResolvedValue(['thread-dm-1']);
+      mockFindHomeThread.mockResolvedValue(home);
       mockWithThreadExecutionPurge.mockRejectedValue(new Error('thread has an active run'));
 
-      await expect(agentService.purge('a1')).rejects.toThrow(/DM threads.*active run/i);
+      await expect(agentService.purge('a1')).rejects.toThrow(/home thread.*active run/i);
       expect(mockPurgeAgent).not.toHaveBeenCalled();
       expect(mockEmitThreadDeleted).not.toHaveBeenCalled();
       expect(mockEmitTreeNodeDeleted).not.toHaveBeenCalled();
     });
 
-    it('rethrows a conflict from the DM purge unchanged, so an active run stays a 409', async () => {
+    it('rethrows a conflict from the thread purge unchanged, so an active run stays a 409', async () => {
       mockFindAgentById.mockResolvedValue(makeAgentRow({ id: 'a1' }));
-      mockListDmIdsForAgent.mockResolvedValue(['thread-dm-1']);
-      const conflict = new ConflictError('Thread thread-dm-1 has an active run');
+      mockFindHomeThread.mockResolvedValue(home);
+      const conflict = new ConflictError('Thread thread-home-1 has an active run');
       mockWithThreadExecutionPurge.mockRejectedValue(conflict);
 
       await expect(agentService.purge('a1')).rejects.toBe(conflict);
@@ -267,7 +291,7 @@ describe('AgentService', () => {
 
     it('rethrows any other app error unchanged instead of relabeling it a conflict', async () => {
       mockFindAgentById.mockResolvedValue(makeAgentRow({ id: 'a1' }));
-      mockListDmIdsForAgent.mockResolvedValue(['thread-dm-1']);
+      mockFindHomeThread.mockResolvedValue(home);
       const notFound = new AppError('Thread not found', ErrorCode.NOT_FOUND, 404);
       mockWithThreadExecutionPurge.mockRejectedValue(notFound);
 
@@ -275,9 +299,9 @@ describe('AgentService', () => {
       expect(mockPurgeAgent).not.toHaveBeenCalled();
     });
 
-    it('wraps an unexpected DM purge failure as a 500 that says the agent was not deleted', async () => {
+    it('wraps an unexpected purge failure as a 500 that says the agent was not deleted', async () => {
       mockFindAgentById.mockResolvedValue(makeAgentRow({ id: 'a1' }));
-      mockListDmIdsForAgent.mockResolvedValue(['thread-dm-1']);
+      mockFindHomeThread.mockResolvedValue(home);
       mockWithThreadExecutionPurge.mockRejectedValue(new Error('connection reset'));
 
       const failure = await agentService.purge('a1').catch((err: unknown) => err);
@@ -285,14 +309,14 @@ describe('AgentService', () => {
       expect(failure).toBeInstanceOf(AppError);
       expect(failure).toMatchObject({ statusCode: 500, code: ErrorCode.INTERNAL_ERROR });
       expect((failure as AppError).message).toMatch(
-        /DM threads.*agent was not deleted.*connection reset/i
+        /home thread.*agent was not deleted.*connection reset/i
       );
       expect(mockPurgeAgent).not.toHaveBeenCalled();
     });
 
-    it('still deletes the agent when a thread-deleted emit throws after the DM threads are gone', async () => {
+    it('still deletes the agent when a thread-deleted emit throws after the home thread is gone', async () => {
       mockFindAgentById.mockResolvedValue(makeAgentRow({ id: 'a1' }));
-      mockListDmIdsForAgent.mockResolvedValue(['thread-dm-1', 'thread-dm-2']);
+      mockFindHomeThread.mockResolvedValue(home);
       mockEmitThreadDeleted.mockImplementationOnce(() => {
         throw new Error('socket closed');
       });
@@ -301,34 +325,20 @@ describe('AgentService', () => {
 
       await expect(agentService.purge('a1')).resolves.toBe(purged);
       expect(mockPurgeAgent).toHaveBeenCalledWith('a1');
-      // The failed emit is best-effort: the next thread is still announced.
-      expect(mockEmitThreadDeleted).toHaveBeenCalledWith('thread-dm-2');
-      expect(mockEmitTreeNodeDeleted).toHaveBeenCalledWith('thread-dm-2', 'thread');
     });
 
-    it('skips the thread purge when the agent has no DM threads, and for a missing agent', async () => {
+    it('skips the thread purge when the agent has no home thread, and for a missing agent', async () => {
       mockFindAgentById.mockResolvedValue(makeAgentRow({ id: 'a1' }));
-      mockListDmIdsForAgent.mockResolvedValue([]);
+      mockFindHomeThread.mockResolvedValue(null);
       mockPurgeAgent.mockResolvedValue({ originalName: 'Bill' });
       await agentService.purge('a1');
       expect(mockWithThreadExecutionPurge).not.toHaveBeenCalled();
+      expect(mockPurgeAgent).toHaveBeenCalledWith('a1');
 
       mockFindAgentById.mockResolvedValue(null);
       mockPurgeAgent.mockResolvedValue(null);
       expect(await agentService.purge('missing')).toBeNull();
-      expect(mockListDmIdsForAgent).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  describe('dmEnabled', () => {
-    it('update persists the flag', async () => {
-      mockFindAgentById.mockResolvedValue(makeAgentRow({ id: 'a1', dmEnabled: true }));
-      mockUpdateAgent.mockResolvedValue(makeAgentRow({ id: 'a1', dmEnabled: false }));
-
-      const updated = await agentService.update('a1', { dmEnabled: false });
-
-      expect(mockUpdateAgent).toHaveBeenCalledWith('a1', { dmEnabled: false });
-      expect(updated?.dmEnabled).toBe(false);
+      expect(mockWithThreadExecutionPurge).not.toHaveBeenCalled();
     });
   });
 

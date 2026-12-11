@@ -475,21 +475,21 @@ describe('dispatchToThreadInternal — agent turn lifecycle', () => {
     activeRunTracker.finishSession(deps.sessionId);
   });
 
-  it('a DM / home thread names no routing mode and flags the turn as a DM', async () => {
+  it('a home thread names no routing mode and flags the turn as a home thread', async () => {
     let seen: RunAgentTurnDeps | null = null;
     mockScriptedTurn = async (_id, _controller, ctx) => {
       seen = ctx.deps;
     };
-    const dm = makeDeps(['agent-a'], {
-      thread: { dispatchMode: 'mentioned', kind: 'dm' } as InternalDispatchDeps['thread'],
+    const home = makeDeps(['agent-a'], {
+      thread: { dispatchMode: 'mentioned', kind: 'home' } as InternalDispatchDeps['thread'],
     });
-    await runDispatch(dm);
+    await runDispatch(home);
     expect(jest.mocked(emitThreadStartedEvent).mock.calls.at(-1)![1].dispatchMode).toBeNull();
-    expect((seen as RunAgentTurnDeps | null)?.isDm).toBe(true);
+    expect((seen as RunAgentTurnDeps | null)?.isHomeThread).toBe(true);
 
     const chat = makeDeps(['agent-a']);
     await runDispatch(chat);
     expect(jest.mocked(emitThreadStartedEvent).mock.calls.at(-1)![1].dispatchMode).toBe('all');
-    expect((seen as RunAgentTurnDeps | null)?.isDm).toBe(false);
+    expect((seen as RunAgentTurnDeps | null)?.isHomeThread).toBe(false);
   });
 });

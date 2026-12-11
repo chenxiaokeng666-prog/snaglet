@@ -178,7 +178,7 @@ export async function emitThreadStartedEvent(
   threadId: string,
   opts: {
     participants: ReadonlyArray<{ agentId: string; name?: string }>;
-    /** null for a DM / home thread: no routing, so no mode is named. */
+    /** null for a home thread: no routing, so no mode is named. */
     dispatchMode: DispatchMode | null;
   }
 ): Promise<void> {

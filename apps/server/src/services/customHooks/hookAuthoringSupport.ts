@@ -1,9 +1,6 @@
-import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import {
-  removeLegacySdkCopy,
-  SDK_TYPE_DECLARATIONS,
-} from '@server/services/ToolService/customTools/vendorSdk';
+import { SDK_TYPE_DECLARATIONS } from '@server/services/ToolService/customTools/vendorSdk';
 
 function tsconfig(hooksDir: string, sdkTypesDir: string): string {
   const relativeTypes = path.relative(hooksDir, path.join(sdkTypesDir, 'index.d.ts'));
@@ -44,12 +41,6 @@ export async function ensureHookAuthoringSupport(
     mkdir(sdkTypesDir, { recursive: true }),
   ]);
   await writeIfChanged(path.join(sdkTypesDir, 'index.d.ts'), SDK_TYPE_DECLARATIONS.trimStart());
-  const entries = await readdir(hooksDir, { withFileTypes: true });
-  await Promise.all(
-    entries
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => removeLegacySdkCopy(path.join(hooksDir, entry.name)))
-  );
   try {
     await readFile(path.join(hooksDir, 'tsconfig.json'), 'utf-8');
   } catch {

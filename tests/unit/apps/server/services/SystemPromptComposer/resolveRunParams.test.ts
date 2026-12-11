@@ -70,7 +70,7 @@ function coords(over: Partial<ThreadCoordinates> = {}): ThreadCoordinates {
     threadFound: true,
     threadTitle: 'Rollout planning',
     dispatchMode: 'mentioned',
-    isDm: false,
+    isHomeThread: false,
     projectId: null,
     breadcrumb: [],
     participants: [],
@@ -187,14 +187,16 @@ describe('resolveRunParams', () => {
     );
   });
 
-  it('DM / home thread: no routing mode reaches the turn context', async () => {
+  it('home thread: no routing mode reaches the turn context', async () => {
     findProjectAncestorChain.mockResolvedValue([]);
-    loadThreadCoordinates.mockResolvedValue(coords({ isDm: true, dispatchMode: 'mentioned' }));
+    loadThreadCoordinates.mockResolvedValue(
+      coords({ isHomeThread: true, dispatchMode: 'mentioned' })
+    );
 
     const params = await resolveRunParams({ threadId: THREAD_ID });
 
     expect(params).not.toHaveProperty('thread_routing');
-    expect(params.thread_is_dm).toBe('true');
+    expect(params.thread_is_home).toBe('true');
     expect(params.thread_title).toBe('Rollout planning');
   });
 });

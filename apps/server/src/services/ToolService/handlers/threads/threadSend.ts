@@ -8,7 +8,7 @@ import {
 } from '@server/services/ThreadDeliveryPolicyService';
 import { getCurrentActor } from '@server/realtime/actorContext';
 import {
-  assertNotDmThread,
+  assertNotHomeThread,
   resolveTargetThreadId,
   threadNotFoundError,
 } from '@server/services/ToolService/lib/targetThread';
@@ -52,7 +52,7 @@ const threadSend: ToolHandler = async (input, _settings, context) => {
   if (!content) throw new Error('content is required and must be non-empty');
   // Defaults to the calling thread; external callers must pass an id.
   const threadId = await resolveTargetThreadId(input, context, 'thread op:send');
-  await assertNotDmThread('thread op:send', threadId, context, { allowOwnThread: true });
+  await assertNotHomeThread('thread op:send', threadId, context, { allowOwnThread: true });
 
   if (actor?.actorKind === 'external') {
     if (requestedAgentId) {

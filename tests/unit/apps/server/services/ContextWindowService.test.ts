@@ -580,31 +580,13 @@ describe('compressMessages', () => {
     expect(result.keptCount).toBe(4);
   });
 
-  test('stored summary is injected as the compaction prefix message[0]', () => {
-    // The stored summary is not in the system prompt (which stays
-    // byte-identical for the thread). When compression trims, the stored text
-    // is injected here as messages[0], so it isn't lost.
+  test('a trimmed span becomes one synthesized summary message', () => {
     const tight = { ...budget, tokenThreshold: 50, tailMessages: 4 };
     const filler = 'x'.repeat(200);
     const msgs = Array.from({ length: 30 }, (_, i) =>
       i % 2 === 0 ? userMsg(`turn-${i} ${filler}`) : assistantMsg(`reply-${i} ${filler}`)
     );
-    const result = compressMessages(msgs, tight, 'system prompt', 'STORED-SUMMARY-BODY');
-    expect(result.compressed).toBe(true);
-    const first = result.messages[0]!;
-    expect(first.role).toBe('user');
-    expect(String(first.content)).toContain('STORED-SUMMARY-BODY');
-    // Tail preserved after the summary prefix.
-    expect(result.messages.slice(-4)).toEqual(msgs.slice(-4));
-  });
-
-  test('never-summarized threads still get the inline fallback digest', () => {
-    const tight = { ...budget, tokenThreshold: 50, tailMessages: 4 };
-    const filler = 'x'.repeat(200);
-    const msgs = Array.from({ length: 30 }, (_, i) =>
-      i % 2 === 0 ? userMsg(`turn-${i} ${filler}`) : assistantMsg(`reply-${i} ${filler}`)
-    );
-    const result = compressMessages(msgs, tight, 'system prompt', null);
+    const result = compressMessages(msgs, tight, 'system prompt');
     expect(result.compressed).toBe(true);
     const first = result.messages[0]!;
     expect(first.role).toBe('user');
@@ -621,12 +603,7 @@ describe('compressMessages', () => {
     );
     const carry = '[current roster: Nova, Vega · dispatch mode: mentioned]';
 
-    // Stored-summary path carries it through.
-    const stored = compressMessages(msgs, tight, 'system prompt', 'SUMMARY', undefined, carry);
-    expect(String(stored.messages[0]!.content)).toContain(carry);
-
-    // Synthesized-digest path carries it through too.
-    const synth = compressMessages(msgs, tight, 'system prompt', null, undefined, carry);
+    const synth = compressMessages(msgs, tight, 'system prompt', carry);
     expect(String(synth.messages[0]!.content)).toContain(carry);
   });
 
@@ -883,8 +860,6 @@ describe('compressMessages current-run boundary', () => {
       msgs,
       flooredBudget,
       'system prompt',
-      null,
-      undefined,
       undefined,
       undefined,
       boundaryAtTrigger
@@ -926,8 +901,6 @@ describe('compressMessages current-run boundary', () => {
       msgs,
       flooredBudget,
       'system prompt',
-      null,
-      undefined,
       undefined,
       undefined,
       boundaryAtTrigger
@@ -940,16 +913,7 @@ describe('compressMessages current-run boundary', () => {
 
   test('boundary 0: the whole thread is the current run — nothing folds, even over budget', () => {
     const msgs = iteration2Payload();
-    const result = compressMessages(
-      msgs,
-      flooredBudget,
-      'system prompt',
-      null,
-      undefined,
-      undefined,
-      undefined,
-      0
-    );
+    const result = compressMessages(msgs, flooredBudget, 'system prompt', undefined, undefined, 0);
     expect(result.compressed).toBe(false);
     expect(result.messages).toBe(msgs); // the original array, untouched
     expect(result.keptCount).toBe(msgs.length);
@@ -961,8 +925,6 @@ describe('compressMessages current-run boundary', () => {
       msgs,
       flooredBudget,
       'system prompt',
-      null,
-      undefined,
       undefined,
       undefined,
       msgs.length + 10
@@ -988,8 +950,6 @@ describe('compressMessages current-run boundary', () => {
       msgs,
       flooredBudget,
       'system prompt',
-      null,
-      undefined,
       undefined,
       undefined,
       boundaryOnResult
@@ -1013,8 +973,6 @@ describe('compressMessages current-run boundary', () => {
         msgs,
         tiny,
         'system prompt',
-        null,
-        undefined,
         undefined,
         undefined,
         boundaryAtTrigger
@@ -1039,24 +997,15 @@ describe('compressMessages current-run boundary', () => {
     }
   });
 
-  test('no-boundary parity: an explicit undefined boundary is byte-identical to the 7-argument call', () => {
-    // The 7-arg call and an explicit `undefined` 8th arg walk the exact same
-    // path; the suite above pins the 7-arg behavior itself.
+  test('no-boundary parity: an explicit undefined boundary is byte-identical to the 4-argument call', () => {
+    // The 4-arg call and an explicit `undefined` boundary walk the exact same
+    // path; the suite above pins the 4-arg behavior itself.
     const msgs = iteration2Payload();
-    const legacy = compressMessages(
-      msgs,
-      flooredBudget,
-      'system prompt',
-      'STORED',
-      undefined,
-      '[carry]'
-    );
+    const legacy = compressMessages(msgs, flooredBudget, 'system prompt', '[carry]');
     const explicit = compressMessages(
       msgs,
       flooredBudget,
       'system prompt',
-      'STORED',
-      undefined,
       '[carry]',
       undefined,
       undefined
@@ -1073,8 +1022,6 @@ describe('compressMessages current-run boundary', () => {
       msgs,
       flooredBudget,
       'system prompt',
-      null,
-      undefined,
       undefined,
       undefined,
       boundaryAtTrigger
@@ -1182,16 +1129,7 @@ describe('findCurrentRunBoundary', () => {
     ] as unknown as ProviderMessage[];
     const boundary = findCurrentRunBoundary(msgs.slice(0, 8));
     expect(boundary).toBe(6);
-    const result = compressMessages(
-      msgs,
-      budget,
-      'system prompt',
-      null,
-      undefined,
-      undefined,
-      undefined,
-      boundary
-    );
+    const result = compressMessages(msgs, budget, 'system prompt', undefined, undefined, boundary);
     expect(result.compressed).toBe(true);
     expect(result.messages).toContain(brief);
   });

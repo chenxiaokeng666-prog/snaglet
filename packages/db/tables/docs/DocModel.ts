@@ -69,10 +69,6 @@ export interface UpdateDocInput {
   sortOrder?: number;
 }
 
-export interface DocSearchHit extends DocRow {
-  rank: number;
-}
-
 interface DocRawRow {
   id: string;
   container_id: string | null;
@@ -220,11 +216,6 @@ class DocModelClass extends Model<DocRow, CreateDocInput, UpdateDocInput> {
     return raws.map(mapDocRow);
   }
 
-  /** Loose docs (not in any container). */
-  async listLoose(): Promise<DocRow[]> {
-    return this.listByContainer(null);
-  }
-
   /**
    * All active docs in one query, returned in (container_id, sort_order, title)
    * order. Excludes archived rows (`nodes.archived = true`) — archived rows
@@ -368,28 +359,6 @@ class DocModelClass extends Model<DocRow, CreateDocInput, UpdateDocInput> {
       return true;
     });
     return moved ? this.findById(id) : null;
-  }
-
-  /**
-   * FTS search across docs. Uses the trigger-maintained search_text column
-   * and the GIN index. Returns matching docs ordered by ts_rank DESC.
-   */
-  async searchFts(query: string, limit = 20): Promise<DocSearchHit[]> {
-    const capped = Math.min(Math.max(limit, 1), 200);
-    const { rows } = await this.pool.query<DocRawRow & { rank: number }>(
-      `SELECT d.id, n.container_id AS container_id, d.title, d.content,
-              d.created_by, d.last_edited_by,
-              n.sort_order AS sort_order,
-              d.created_at, n.updated_at,
-              ts_rank(d.search_text, plainto_tsquery('english', $1))::real AS rank
-       FROM ${this.qualifiedTable} d
-       JOIN ${quoteIdentifier(this.schema)}.${quoteIdentifier('nodes')} n ON n.id = d.id
-       WHERE d.search_text @@ plainto_tsquery('english', $1)
-       ORDER BY rank DESC
-       LIMIT $2`,
-      [query, capped]
-    );
-    return rows.map((r) => ({ ...mapDocRow(r), rank: Number(r.rank) }));
   }
 }
 

@@ -5,11 +5,11 @@ import { type SnagletAgent, type ToolAccessConfig, type ToolOverride } from '@sn
 import { AgentModelEditor, type AgentModelEditorValue } from '@desktop/components/AgentModelEditor';
 import { LeafToggle } from '@desktop/components/Icons';
 import { Tabs } from '@desktop/components/Tabs';
-import { Button, EmptyState, HelpTooltip, Switch } from '@desktop/components';
+import { Button, EmptyState, HelpTooltip } from '@desktop/components';
 import { ToolAccessEditor } from '@desktop/components/ToolAccessEditor';
 import { AgentMcpServers } from './AgentMcpServers';
 import { AgentMemoriesTab } from './AgentMemoriesTab';
-import { AgentDmsTab } from './AgentDmsTab';
+import { AgentHomeTab } from './AgentHomeTab';
 import { AgentUtilityModelOverride } from './AgentUtilityModelOverride';
 import { useToolOptions, toolAccessOf } from '@desktop/hooks/useToolOptions';
 import { SystemPromptEditor } from './SystemPromptEditor';
@@ -22,18 +22,17 @@ import { useLiveAgent } from './useLiveAgent';
 import type { AgentLiveField, ConflictChoice } from './agentLiveFields';
 import { AgentSkillsSection } from '@desktop/features/skills';
 import { archivedDrawerReachable, requestArchivedDrawer } from '../archivedDrawerRequest';
-import { getErrorMessage } from '@snaglet/shared/utils';
 import { cn } from '@desktop/utils/classNames';
 import type { AgentPageTab } from '@desktop/pages/Dashboard/selection/types';
 import styles from './AgentView.module.scss';
 
 /**
  * Detail panel for one agent: a profile header (avatar, name, role) over tabs
- * (Overview, Behavior, Capabilities, Memories, Direct messages). With
+ * (Overview, Behavior, Capabilities, Memories, Home). With
  * `variant="pane"` (default) the shell fills its host and scrolls; with
  * `preview` it flows to content height so an outer container (the
- * WikiLinkPreviewModal body) scrolls the whole card, except on Direct messages,
- * where it fills the modal like a pane.
+ * WikiLinkPreviewModal body) scrolls the whole card, except on Home, where it
+ * fills the modal like a pane.
  *
  * The pane stays live while open (`useLiveAgent`): a change made anywhere
  * else (another agent's tool, an automation, another window) shows at once
@@ -64,19 +63,19 @@ export const AgentView: FC<{
     probes,
   } = live;
   const [tab, setTab] = useState<AgentPageTab>(focusTab ?? 'overview');
-  // The page may already be open on another tab (the Direct messages tab holds
-  // a chat whose Configure model link lands here), so each new request
+  // The page may already be open on another tab (the Home tab holds a chat
+  // whose Configure model link lands here), so each new request
   // switches tabs; a plain re-render with the same request leaves the user's.
   useEffect(() => {
     if (focusTab && focusRequestId !== undefined) setTab(focusTab);
   }, [focusTab, focusRequestId]);
   const preview = variant === 'preview';
   // A tab that scrolls inside itself fills its host, so the header and tabs
-  // stay put. Direct messages always does: a chat needs a height to keep its
+  // stay put. Home always does: a chat needs a height to keep its
   // composer at the bottom, so in the preview modal the card takes the modal's
   // full height (WikiLinkPreviewModal reads `data-fills-host`). Memories does in
   // a pane only; in the modal the list flows with the card.
-  const fillsHost = tab === 'dms' || (tab === 'memories' && !preview);
+  const fillsHost = tab === 'home' || (tab === 'memories' && !preview);
   // Summary model starts expanded; the leaf toggle collapses it.
   const [summaryOpen, setSummaryOpen] = useState(true);
   const liveClass = (field: AgentLiveField) => (pulsing.has(field) ? styles.livePulse : '');
@@ -197,21 +196,6 @@ export const AgentView: FC<{
     [saveFields]
   );
 
-  // Whether the user and other agents may DM this agent; absent reads as on.
-  const dmEnabled = agent.dmEnabled !== false;
-  const [dmSaveError, setDmSaveError] = useState<string | null>(null);
-  const handleDmEnabledChange = useCallback(
-    async (next: boolean) => {
-      setDmSaveError(null);
-      try {
-        await saveFields({ dmEnabled: next });
-      } catch (err) {
-        setDmSaveError(getErrorMessage(err, 'Save failed'));
-      }
-    },
-    [saveFields]
-  );
-
   // Agent voice for voice mode; null means the deterministic default voice.
   const currentVoice = agent.voice ?? null;
   const handleSaveVoice = useCallback(
@@ -303,7 +287,7 @@ export const AgentView: FC<{
           <Tabs.Tab value="behavior">Behavior</Tabs.Tab>
           <Tabs.Tab value="capabilities">Capabilities</Tabs.Tab>
           <Tabs.Tab value="memories">Memories</Tabs.Tab>
-          <Tabs.Tab value="dms">Direct messages</Tabs.Tab>
+          <Tabs.Tab value="home">Home</Tabs.Tab>
         </Tabs>
       </header>
 
@@ -311,7 +295,7 @@ export const AgentView: FC<{
         className={cn(
           styles.panel,
           fillsHost && styles.panelFill,
-          tab === 'dms' && !preview && styles.panelWide
+          tab === 'home' && !preview && styles.panelWide
         )}
         role="tabpanel"
       >
@@ -408,28 +392,6 @@ export const AgentView: FC<{
                 onKeepDraft={keepSystemPromptDraft}
               />
             </SettingGroup>
-
-            <SettingGroup
-              title="Direct messages"
-              hint="Let you and other agents send this agent DMs. Existing conversations stay readable when off."
-              live={pulsing.has('dmEnabled')}
-            >
-              <div className={styles.switchLine}>
-                <Switch
-                  size="md"
-                  checked={dmEnabled}
-                  onChange={(next) => void handleDmEnabledChange(next)}
-                  onLabel="On"
-                  offLabel="Off"
-                  aria-label="Direct messages"
-                />
-                {dmSaveError && (
-                  <span className={styles.fieldStatusError} role="alert">
-                    {dmSaveError}
-                  </span>
-                )}
-              </div>
-            </SettingGroup>
           </>
         )}
 
@@ -478,7 +440,7 @@ export const AgentView: FC<{
           <AgentMemoriesTab key={agent.id} agentId={agent.id} agentName={agent.name} />
         )}
 
-        {tab === 'dms' && <AgentDmsTab key={agent.id} agent={agent} />}
+        {tab === 'home' && <AgentHomeTab key={agent.id} agent={agent} />}
       </div>
     </div>
   );

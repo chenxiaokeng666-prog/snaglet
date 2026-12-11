@@ -233,11 +233,6 @@ class FileModelClass extends Model<FileRow, UpsertFileInput, UpdateFileInput> {
     );
     return rowCount ?? 0;
   }
-
-  /** Delete a single file by node id (drops the embedding reference with it). */
-  override async delete(id: string): Promise<boolean> {
-    return Nodes.deleteOfType(id, NODE_KIND.FILE);
-  }
 }
 
 export const Files = new FileModelClass();

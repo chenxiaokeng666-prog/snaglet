@@ -748,7 +748,7 @@ describe('POST /api/tools/execute — display names read as every path reads the
   );
 });
 
-// The /execute/test sandbox writes the vendored runtime (SDK_RUNTIME_SOURCE)
+// The /execute/test sandbox writes the SDK runtime (SDK_RUNTIME_SOURCE)
 // to disk as its @snaglet/sdk, the same SDK a deployed tool is bundled with.
 describe('the @snaglet/sdk the /execute/test sandbox writes (SDK_RUNTIME_SOURCE)', () => {
   it('never embeds a token literal — reads SNAGLET_CHILD_DISPATCH_TOKEN from the child process env at runtime', () => {

@@ -1,10 +1,5 @@
 import type { ToolHandler } from '@server/services/ToolService/types';
 import threadSend from '@server/services/ToolService/handlers/threads/threadSend';
-import {
-  threadDmSend,
-  threadDmList,
-  threadDmRead,
-} from '@server/services/ToolService/handlers/threads/threadDm';
 import threadRead from '@server/services/ToolService/handlers/threads/threadReadOp';
 import threadCreate from '@server/services/ToolService/handlers/threads/threadCreate';
 import threadUpdate from '@server/services/ToolService/handlers/threads/threadUpdate';
@@ -30,9 +25,6 @@ const OPS: Record<string, ToolHandler> = {
   remove_agents: threadRemoveAgents,
   delete: remove,
   leave: threadLeave,
-  dm_send: threadDmSend,
-  dm_list: threadDmList,
-  dm_read: threadDmRead,
 };
 
 /** Other names for an op, still accepted. */

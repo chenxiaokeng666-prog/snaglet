@@ -8,7 +8,7 @@
  * degrades to an empty list.
  */
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { safeJsonParse } from '@snaglet/shared/utils';
+import { normalizeHexColor, safeJsonParse } from '@snaglet/shared/utils';
 import {
   defaultWorkspaceColors,
   workspaceColorTokens,
@@ -25,16 +25,6 @@ export interface WorkspaceSwatch {
   label: string;
   /** Those tokens' names in palette order, e.g. ["background", "raised"]. */
   tokens: string[];
-}
-
-/** `#rgb`/`#rrggbb` → canonical lowercase `#rrggbb`, else null. */
-function normalizeColor(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
-  const trimmed = value.trim();
-  if (/^#[0-9a-f]{6}$/i.test(trimmed)) return trimmed.toLowerCase();
-  if (/^#[0-9a-f]{3}$/i.test(trimmed))
-    return `#${[...trimmed.slice(1)].map((c) => c + c).join('')}`.toLowerCase();
-  return null;
 }
 
 function read(key: string): string | null {
@@ -65,7 +55,7 @@ function parseStoredRecentColors(text: string | null): string[] {
     if (envelope.version !== STORAGE_VERSION || !Array.isArray(envelope.colors)) return [];
     const colors: string[] = [];
     for (const item of envelope.colors) {
-      const color = normalizeColor(item);
+      const color = normalizeHexColor(item);
       if (color && !colors.includes(color)) colors.push(color);
       if (colors.length >= MAX_RECENT_COLORS) break;
     }
@@ -99,7 +89,7 @@ export function useRecentColors(): string[] {
 
 /** Most recent first, de-duplicated, bounded. */
 export function rememberRecentColor(value: string): void {
-  const color = normalizeColor(value);
+  const color = normalizeHexColor(value);
   if (!color || recentColors[0] === color) return;
   recentColors = [color, ...recentColors.filter((c) => c !== color)].slice(0, MAX_RECENT_COLORS);
   writeColors(recentColors);
@@ -111,7 +101,7 @@ function readWorkspaceSwatches(): WorkspaceSwatch[] {
   const swatches = new Map<string, Array<{ name: string; label: string }>>();
   for (const token of workspaceColorTokens) {
     const inline = root?.getPropertyValue(`--${token.name}`).trim();
-    const hex = normalizeColor(inline) ?? normalizeColor(defaultWorkspaceColors[token.name]);
+    const hex = normalizeHexColor(inline) ?? normalizeHexColor(defaultWorkspaceColors[token.name]);
     if (!hex) continue;
     swatches.set(hex, [...(swatches.get(hex) ?? []), token]);
   }

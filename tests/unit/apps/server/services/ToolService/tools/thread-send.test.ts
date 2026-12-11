@@ -81,7 +81,7 @@ describe('thread_send origin footer', () => {
       await threadSend({ thread_id: TARGET_THREAD, content: 'Status: green.' }, {}, context);
 
       expect(await sentContent()).toBe('Status: green.');
-      // Only the DM guard looks the target up; no origin lookup happens.
+      // Only the home-thread guard looks the target up; no origin lookup happens.
       expect(mockThreadFindById).not.toHaveBeenCalledWith(ORIGIN_THREAD);
       expect(mockAgentFindById).not.toHaveBeenCalled();
     });
@@ -94,7 +94,7 @@ describe('thread_send origin footer', () => {
       await threadSend({ thread_id: TARGET_THREAD, content: 'Status: green.' }, {}, context);
 
       expect(await sentContent()).toBe('Status: green.');
-      // Only the DM guard looks the target up; no origin lookup happens.
+      // Only the home-thread guard looks the target up; no origin lookup happens.
       expect(mockThreadFindById).not.toHaveBeenCalledWith(ORIGIN_THREAD);
       expect(mockAgentFindById).not.toHaveBeenCalled();
     });
@@ -135,7 +135,7 @@ describe('thread_send origin footer', () => {
     const context = { agentId: 'agent-venus', threadId: ORIGIN_THREAD } as never;
 
     it('keeps the sender name and the id chip when the thread lookup rejects', async () => {
-      // Only the origin lookup fails; the DM guard's target lookup succeeds.
+      // Only the origin lookup fails; the home-thread guard's target lookup succeeds.
       mockThreadFindById.mockImplementation(async (id: string) => {
         if (id === ORIGIN_THREAD) throw new Error('db down');
         return { id, kind: 'chat' };

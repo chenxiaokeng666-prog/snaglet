@@ -114,24 +114,6 @@ class NodeModelClass extends Model<NodeRow, CreateNodeInput, UpdateNodeInput> {
     return id;
   }
 
-  /** Bulk variant of {@link ensure}. Single-statement insert. */
-  async ensureMany(
-    items: ReadonlyArray<{ id: string; type: NodeType }>,
-    runner?: NodeRunner
-  ): Promise<void> {
-    if (items.length === 0) return;
-    const r = runner ?? this.pool;
-    const values: unknown[] = [];
-    const placeholders = items.map((it, i) => {
-      values.push(it.id, it.type);
-      return `($${i * 2 + 1}, $${i * 2 + 2})`;
-    });
-    await r.query(
-      `INSERT INTO public.nodes (id, type) VALUES ${placeholders.join(', ')} ON CONFLICT (id) DO NOTHING`,
-      values
-    );
-  }
-
   /** Bump `updated_at = NOW()` for a single node. */
   async touch(id: string, runner?: NodeRunner): Promise<void> {
     const r = runner ?? this.pool;
@@ -288,21 +270,6 @@ class NodeModelClass extends Model<NodeRow, CreateNodeInput, UpdateNodeInput> {
     return (rowCount ?? 0) > 0;
   }
 
-  /** Bulk variant of {@link deleteOfType}. Returns the number of rows deleted. */
-  async deleteManyOfType(
-    ids: ReadonlyArray<string>,
-    type: NodeType,
-    runner?: NodeRunner
-  ): Promise<number> {
-    if (ids.length === 0) return 0;
-    const r = runner ?? this.pool;
-    const { rowCount } = await r.query(
-      `DELETE FROM public.nodes WHERE id = ANY($1::text[]) AND type = $2`,
-      [ids, type]
-    );
-    return rowCount ?? 0;
-  }
-
   /**
    * Untyped bulk delete by id. Use when the caller has already validated
    * the type via a subquery against the type table (e.g. cascading deletes
@@ -316,18 +283,6 @@ class NodeModelClass extends Model<NodeRow, CreateNodeInput, UpdateNodeInput> {
       ids,
     ]);
     return rowCount ?? 0;
-  }
-
-  /**
-   * Override base `create` so the contract still resolves to a NodeRow,
-   * but the underlying insert is idempotent (matches how every type-table
-   * Model wants to use it).
-   */
-  override async create(input: CreateNodeInput): Promise<NodeRow> {
-    await this.ensure(input.id, input.type);
-    const row = await this.findById(input.id);
-    if (!row) throw new Error(`NodeModel.create: row ${input.id} missing after insert`);
-    return row;
   }
 }
 

@@ -36,7 +36,6 @@ const definition: BuiltinToolDefinition = {
     'delete (permanent; explicit id and confirm:true). ' +
     'leave (take yourself out). ' +
     'send (post into another thread; content required; in your own thread, just reply). ' +
-    'dm_*: private DMs (snaglet-dms skill). ' +
     'Ops other than create/delete default to your thread. ' +
     'Update\'s fields and create\'s system_prompt are unlisted: tool({op:"schema", name:"thread"}) returns them as unlisted_parameters.',
   type: 'builtin',
@@ -99,10 +98,6 @@ const definition: BuiltinToolDefinition = {
     'message',
     'reply',
     'append',
-    'dm',
-    'direct message',
-    'inbox',
-    'private message',
   ],
   parameters_schema: {
     type: 'object',
@@ -120,9 +115,6 @@ const definition: BuiltinToolDefinition = {
           'remove_agents',
           'delete',
           'leave',
-          'dm_send',
-          'dm_list',
-          'dm_read',
         ],
       },
       id: {
@@ -203,14 +195,6 @@ const definition: BuiltinToolDefinition = {
   // ~3.7k chars per turn.
   // tool(op:schema) returns them as `unlisted_parameters`; TOOL.md lists them.
   unlisted_params: {
-    to: {
-      type: 'string',
-      description: 'dm_send: agent name or id, or "user" (required).',
-    },
-    all: {
-      type: 'boolean',
-      description: 'dm_list: include read DMs.',
-    },
     system_prompt: {
       type: 'string',
       description:

@@ -78,6 +78,7 @@ import {
   generateId,
   getErrorMessage,
   isRecord,
+  asNonEmptyString,
   isTableReferenceKind,
   safeJsonParse,
   tableDateTimeLocalDate,
@@ -1330,10 +1331,6 @@ function fieldNamed(fields: readonly TableField[], name: string): TableField {
   return field;
 }
 
-function trimmedDescription(value: string | null | undefined): string | null {
-  return typeof value === 'string' ? value.trim() || null : null;
-}
-
 interface SchemaRun {
   tableId: string;
   tables: LockedTables;
@@ -1499,7 +1496,7 @@ async function addField(run: SchemaRun, input: AgentFieldInput): Promise<void> {
   const request: CreateTableFieldRequest = {
     id: generateId('field'),
     name: input.name.trim(),
-    description: trimmedDescription(input.description),
+    description: asNonEmptyString(input.description),
     type: input.type,
     // Checkboxes are two-state, like the grid's: required, unchecked by default.
     nullable: input.nullable ?? input.type !== 'checkbox',
@@ -1565,7 +1562,7 @@ async function updateField(
   const edited = set.options !== undefined ? editedOptions(field, set.options) : null;
   const next = {
     name: set.name?.trim() ?? field.name,
-    description: 'description' in set ? trimmedDescription(set.description) : field.description,
+    description: 'description' in set ? asNonEmptyString(set.description) : field.description,
     type,
     // A single relation is always optional, and a list (never null) becoming
     // one value starts optional too.

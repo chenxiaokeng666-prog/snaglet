@@ -90,7 +90,7 @@ function ctxFor(name: string) {
         agentTools: [...FULL_TOOLS, ...DOC_TOOLS],
       });
     case 'runModeBlock (home thread)':
-      return { ...makeCtx({ agentTools: [...MINIMAL_TOOLS, TOOLS.thread] }), isDm: true };
+      return { ...makeCtx({ agentTools: [...MINIMAL_TOOLS, TOOLS.thread] }), isHomeThread: true };
     case 'runModeBlock':
       return makeCtx({
         agentTools: [...MINIMAL_TOOLS, TOOLS.thread],

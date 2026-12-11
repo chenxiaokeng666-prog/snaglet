@@ -1,0 +1,40 @@
+@use '../../../../styles/abstracts' as *;
+
+// The agent page's Home tab: the agent's home thread filling the tab, inside
+// one bordered frame. Tokens only.
+
+.root {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.thread {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-self: stretch;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-background);
+  overflow: hidden;
+}
+
+.note,
+.error {
+  margin: 0;
+  padding: 14px 12px;
+  font-size: var(--text-xs);
+  line-height: 1.45;
+  color: var(--color-text-muted);
+}
+
+.error {
+  color: var(--color-error);
+}

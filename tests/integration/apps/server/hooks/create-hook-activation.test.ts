@@ -36,7 +36,7 @@ describe('hook(op:create) activation contract', () => {
     getDb();
 
     // The generated scaffold's only side effect is snaglet.log.info, which the
-    // vendored SDK POSTs here — so "did the hook body run?" is observable
+    // bundled SDK POSTs here — so "did the hook body run?" is observable
     // without changing what hook(op:create) actually writes.
     server = http.createServer((req, res) => {
       let raw = '';

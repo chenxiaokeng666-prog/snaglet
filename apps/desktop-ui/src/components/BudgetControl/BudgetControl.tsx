@@ -1,7 +1,7 @@
 import type { FC } from 'react';
 import { ConfigField } from '../ConfigField/ConfigField';
 import { TextInput, Select, RadioGroup, Radio } from '../controls';
-import styles from '../AgentConfigCard/parts.module.scss';
+import styles from './BudgetControl.module.scss';
 
 export interface BudgetValues {
   // No output-token cap here: the per-request ceiling comes from the model

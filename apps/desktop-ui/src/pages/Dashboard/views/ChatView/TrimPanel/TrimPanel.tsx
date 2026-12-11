@@ -33,7 +33,7 @@ export const TrimPanel: FC<TrimPanelProps> = ({ trim, onTrimmed, onCancel }) => 
   const canTrim = Boolean(preview) && !preview?.noop && !busy && !trim.applying;
 
   // "Remove summaries" is offered only when the thread has summaries to
-  // remove (an agent-to-agent DM never compacts, so it has none). The count
+  // remove. The count
   // is the server's whole-thread total, the newest preview's when there is one.
   const summaryCount = preview?.totals.summaries ?? trim.stats?.totals.summaries ?? 0;
   const offerRemoveSummaries = summaryCount > 0;

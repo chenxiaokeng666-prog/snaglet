@@ -60,6 +60,17 @@ beforeEach(() => {
 });
 
 describe('ArchiveNodeModal actions', () => {
+  it('writes the irregular plural for archived memories', async () => {
+    counts.mockResolvedValue({
+      node: archivedNode,
+      counts: { ...cascadeCounts, memories: 2 },
+    });
+    renderModal();
+
+    expect(await screen.findByText(/2 memories/)).toBeTruthy();
+    expect(screen.queryByText(/2 memorys/)).toBeNull();
+  });
+
   it('exposes named actions while guarding destructive actions until counts load', () => {
     counts.mockReturnValue(new Promise(() => {}));
     renderModal();

@@ -13,8 +13,6 @@
  *     (they need async DB reads the caller already does)
  *   - the automation-wake note ({@link composeAutomationWakeNote}), spliced
  *     in by the caller, which looks the automation up
- *   - the unread-DM note ({@link composeUnreadDmNote}), spliced in by the
- *     caller, which counts the agent's unread DMs
  *
  * This message is never persisted and never replayed: it is not part of the
  * conversation record, so the next turn's replay does not contain it. It sits
@@ -26,7 +24,6 @@
 
 import type { SystemPromptContext } from './types';
 import { VOICE_PROFILE_BLOCK } from '@server/services/SocketService/voiceSession/constants';
-import { neutralizeUntrustedName } from '@server/services/ToolService/lib/untrustedContent';
 
 /**
  * Stable sentinel PREFIX of the turn-context header. This is the single source
@@ -143,38 +140,6 @@ export function composeAutomationWakeNote(wake: AutomationWakeNoteInput | null):
   return `This turn was started by the automation "${wake.name}" (scheduled by ${
     wake.scheduledByYou ? 'you' : 'a person'
   }), not by someone typing, and nobody is waiting live. Carry out its prompt now and answer in your reply here, not in a separate message.`;
-}
-
-/** One sender's unread DM count, as {@link composeUnreadDmNote} reads it. */
-export interface UnreadDmNoteSender {
-  fromName: string;
-  fromKind: 'agent' | 'user';
-  count: number;
-}
-
-const UNREAD_DM_NOTE_MAX_SENDERS = 5;
-
-/**
- * The turn-context line telling an agent it has unread DMs: names and counts
- * only, never a body (a DM is another party's text, so it is read through the
- * thread tool as data, not injected here). A user sender reads as "the user".
- * An agent name is actor-controlled (an agent can rename itself), so it goes
- * through neutralizeUntrustedName and stays one line with brackets escaped.
- * At most five senders are named, the rest folded into "and N more". Null when
- * nothing is unread. Pure.
- */
-export function composeUnreadDmNote(summary: UnreadDmNoteSender[]): string | null {
-  const senders = summary.filter((s) => s.count > 0);
-  if (senders.length === 0) return null;
-  const named = senders
-    .slice(0, UNREAD_DM_NOTE_MAX_SENDERS)
-    .map(
-      (s) =>
-        `${s.count} from ${s.fromKind === 'user' ? 'the user' : neutralizeUntrustedName(s.fromName)}`
-    );
-  const more = senders.length - named.length;
-  const list = more > 0 ? `${named.join(', ')}, and ${more} more` : named.join(', ');
-  return `Unread DMs: ${list}. Read them with the thread tool, op "dm_list" (see the snaglet-dms skill).`;
 }
 
 /**

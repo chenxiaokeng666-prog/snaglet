@@ -369,7 +369,7 @@ export function handleAbortedOrError(raw: WsMessage, ctx: FrameHandlerCtx): void
     });
   }
 
-  // Send-stage rejection (Session not found, Thread is compacting, …): a
+  // Send-stage rejection (Session not found, summary halt, …): a
   // socket:error with no agentId. Toast the reason, drop the optimistic
   // bubble, and hand the text back to the composer via lastSendError.
   // "Session not found" gets one silent re-resume and resend first.

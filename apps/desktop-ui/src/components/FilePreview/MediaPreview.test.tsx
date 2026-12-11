@@ -70,7 +70,10 @@ describe('MediaPreview', () => {
     expect(screen.getByRole('button', { name: 'Play' })).toBeVisible();
     Object.defineProperty(audio, 'duration', { value: 30 });
     fireEvent.durationChange(audio);
-    fireEvent.change(screen.getByRole('slider', { name: 'Seek' }), { target: { value: '10' } });
+    const seek = screen.getByRole('slider', { name: 'Seek' });
+    // The controls read the duration in an effect that can run after the audio element appears.
+    await waitFor(() => expect(seek).toBeEnabled());
+    fireEvent.change(seek, { target: { value: '10' } });
     fireEvent.change(screen.getByRole('slider', { name: 'Volume' }), { target: { value: '0.5' } });
     expect(audio.currentTime).toBe(10);
     expect(audio.volume).toBe(0.5);

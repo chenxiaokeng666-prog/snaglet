@@ -1,6 +1,6 @@
 /**
  * Folder-drop user lifecycle hooks, end to end. Hook folders are created in an
- * OS temp dir (outside the monorepo, so the vendored-SDK build seam is
+ * OS temp dir (outside the monorepo, so the embedded-SDK build seam is
  * exercised), HookRegistryService runs as at boot (build → describe →
  * subscribe), and real events on the internal `hooks` bus fire them. A small
  * local HTTP server stands in for Snaglet so `snaglet.tools.execute(...)` round-trips
@@ -51,7 +51,7 @@ describe('user lifecycle hooks folder-drop (E2E)', () => {
     getDb(); // open the per-file embedded DB (parity with the custom-tool folder-drop smoke test)
 
     // Mock Snaglet server: records every request and returns the success envelope the
-    // vendored SDK expects for /api/tools/execute (and 200 for the log endpoint).
+    // bundled SDK expects for /api/tools/execute (and 200 for the log endpoint).
     server = http.createServer((req, res) => {
       let raw = '';
       req.on('data', (c) => (raw += c));
@@ -324,7 +324,7 @@ export default defineHook({
     }
   }, 60_000);
 
-  it('agent:create, agent:update, and agent:delete compile through the vendored SDK and fire', async () => {
+  it('agent:create, agent:update, and agent:delete compile through the embedded SDK and fire', async () => {
     await writeHook('on-agent-create', memoryStoreHook('agent:create'));
     await writeHook('on-agent-update', memoryStoreHook('agent:update'));
     await writeHook('on-agent-delete', memoryStoreHook('agent:delete'));

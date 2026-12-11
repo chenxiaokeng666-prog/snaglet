@@ -17,7 +17,7 @@ import { Agents } from '@snaglet/db/tables/agents';
 import { Runs } from '@snaglet/db/tables/runs';
 import { ThreadSummaries } from '@snaglet/db/tables/thread_summaries';
 import { buildReplayPayload } from '@server/services/SocketService/handlers/chatPhases/replayLoader';
-import { saveCompaction } from '@server/services/summary/compactionRecord';
+import { saveCompaction } from '@server/services/compaction/compactionRecord';
 
 const PREFIX = 'compaction-replay-it';
 const THREAD_ID = `thread-${PREFIX}`;

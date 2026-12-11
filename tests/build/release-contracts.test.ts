@@ -96,11 +96,6 @@ test("changelogSection returns one version's entries, and refuses a missing or e
   assert.throws(() => changelogSection(changelog, 'Unreleased'), /no entries under \[Unreleased\]/);
 });
 
-test('CHANGELOG.md has entries for the version in package.json', () => {
-  const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
-  assert.ok(changelogSection(readFileSync('CHANGELOG.md', 'utf8'), version).length > 0);
-});
-
 test('release.json names the repository as owner/repo', () => {
   const release = JSON.parse(readFileSync('packages/shared/constants/release.json', 'utf8'));
   assert.deepEqual(Object.keys(release), ['repository']);

@@ -29,6 +29,7 @@ import {
   Agents,
   type AgentRow,
   type AgentPurgeResult,
+  type CreateAgentInput,
   type UpdateAgentInput,
 } from '@snaglet/db/tables/agents';
 import { Models } from '@snaglet/db/tables/models';
@@ -37,6 +38,7 @@ import { Threads } from '@snaglet/db/tables/threads';
 import { emitThreadDeleted } from '@server/realtime/surfaces/threads';
 import { emitTreeNodeDeleted } from '@server/realtime/surfaces/tree';
 import { withThreadExecutionPurge } from './ThreadExecutionPurgeService';
+import { HomeThreadService } from './homeThread/HomeThreadService';
 import { emitTableEntriesChanged } from '@server/realtime/surfaces/tables';
 import { withGuardedConfirmationDefaults } from './ToolService/lib/guardedTools';
 import { STARTER_AGENTS, starterAgentDefaults } from './onboarding/starterAgents';
@@ -125,50 +127,55 @@ export type SnagletAgentUpdate = Partial<
   Omit<SnagletAgent, 'id' | 'createdAt' | 'updatedAt' | 'archived' | 'archivedAt' | 'deletedAt'>
 >;
 
+/** Create a top-level agent together with its home thread, in one transaction. */
+function createWithHomeThread(input: CreateAgentInput): Promise<AgentRow> {
+  return Agents.createWith(input, (tx) =>
+    HomeThreadService.createForAgent({ id: input.id, name: input.name }, tx)
+  );
+}
+
 /**
- * Remove every DM thread the agent is in, with its runs and activity,
- * before the agent itself goes: a DM is meaningless without both parties, and
- * the ghost repoint would otherwise leave it behind. Messages and participants
- * go with the thread node (cascade). Any failure fails the agent delete, so no
- * DM thread is orphaned: an app error (a run still active in one of the
- * threads is a 409 ConflictError) is rethrown as it is, anything else becomes
- * a 500 that says the agent was not deleted. The thread-deleted events go out
- * after the commit and are best-effort: the threads are gone by then, so a
- * failed emit must not report the delete as failed.
+ * Delete the agent's home thread, with its runs and activity, before the
+ * agent itself goes: the ghost repoint would otherwise leave it behind.
+ * Messages and participants go with the thread node (cascade). Any failure
+ * fails the agent delete, so no home thread is orphaned: an app error (a run
+ * still active in the thread is a 409 ConflictError) is rethrown as it is,
+ * anything else becomes a 500 that says the agent was not deleted. The
+ * thread-deleted events go out after the commit and are best-effort: the
+ * thread is gone by then, so a failed emit must not report the delete as
+ * failed.
  */
-async function deleteDmThreadsOf(agentId: string): Promise<void> {
-  if (!(await Agents.findById(agentId))) return;
-  const threadIds = await Threads.listDmIdsForAgent(agentId);
-  if (threadIds.length === 0) return;
+async function deleteHomeThreadOf(agentId: string): Promise<void> {
+  const thread = await Threads.findHomeThread(agentId);
+  if (!thread) return;
   try {
-    // The user's home thread with this agent goes too: the one delete that
-    // may take a home thread.
+    // The one delete that may take a home thread.
     await withThreadExecutionPurge(
-      threadIds,
+      [thread.id],
       async ({ tx }) => {
-        for (const threadId of threadIds) await Nodes.deleteOfType(threadId, 'thread', tx);
+        await Nodes.deleteOfType(thread.id, 'thread', tx);
       },
       { allowsHomeThreads: true }
     );
   } catch (err) {
-    logger.error(`[agents] could not delete DM threads of ${agentId}: ${getErrorMessage(err)}`);
+    logger.error(
+      `[agents] could not delete the home thread of ${agentId}: ${getErrorMessage(err)}`
+    );
     if (err instanceof AppError) throw err;
     throw new AppError(
-      `Could not delete the agent's DM threads, so the agent was not deleted: ${getErrorMessage(err)}`,
+      `Could not delete the agent's home thread, so the agent was not deleted: ${getErrorMessage(err)}`,
       ErrorCode.INTERNAL_ERROR,
       HTTP_STATUS.INTERNAL_SERVER_ERROR
     );
   }
-  // After the commit, like every other thread delete, so open views drop them.
-  for (const threadId of threadIds) {
-    try {
-      emitTreeNodeDeleted(threadId, 'thread');
-      emitThreadDeleted(threadId);
-    } catch (err) {
-      logger.warn(
-        `[agents] DM thread ${threadId} of ${agentId} was deleted but its delete event failed: ${getErrorMessage(err)}`
-      );
-    }
+  // After the commit, like every other thread delete, so open views drop it.
+  try {
+    emitTreeNodeDeleted(thread.id, 'thread');
+    emitThreadDeleted(thread.id);
+  } catch (err) {
+    logger.warn(
+      `[agents] home thread ${thread.id} of ${agentId} was deleted but its delete event failed: ${getErrorMessage(err)}`
+    );
   }
 }
 
@@ -218,7 +225,6 @@ async function rowToAgent(row: AgentRow): Promise<SnagletAgent> {
     toolAccessAllowList: row.toolAccessAllowList,
     toolAccessDenyList: row.toolAccessDenyList,
     toolAccessAdvertiseAllowedOnly: row.toolAccessAdvertiseAllowedOnly === true,
-    dmEnabled: row.dmEnabled,
     mcpServers: row.mcpServers,
     toolOverrides: row.toolOverrides,
     trustedToolCalls: row.trustedToolCalls === true,
@@ -262,7 +268,7 @@ async function ensureDefaults(): Promise<void> {
         // No provider or model: each adopts a connected one on its first run.
         const guardedOverrides = await withGuardedConfirmationDefaults(null);
         for (const agent of STARTER_AGENTS) {
-          await Agents.create({
+          await createWithHomeThread({
             id: agent.id,
             name: agent.name,
             role: agent.role,
@@ -315,7 +321,7 @@ export const agentService = {
 
     let row: AgentRow;
     try {
-      row = await Agents.create({
+      row = await createWithHomeThread({
         id: agentId,
         name: data.name,
         role: data.role,
@@ -419,7 +425,6 @@ export const agentService = {
     if (data.cursorSpec !== undefined)
       updateInput.cursorSpec =
         (data.cursorSpec as unknown as Record<string, unknown> | null) ?? null;
-    if (data.dmEnabled !== undefined) updateInput.dmEnabled = data.dmEnabled;
 
     // Read before the write so the realtime event names only the fields that
     // actually differed; re-sending an identical value must not make every
@@ -464,7 +469,7 @@ export const agentService = {
   async purge(id: string): Promise<AgentPurgeResult | null> {
     if (id === GHOST_AGENT_ID) throw ghostProtectedError('deleted');
     await ensureDefaults();
-    await deleteDmThreadsOf(id);
+    await deleteHomeThreadOf(id);
     // Read before its participant rows go with it; bumped once they are gone.
     const joinedThreadIds = await agentThreadIds(id);
     const result = await Agents.purge(id);

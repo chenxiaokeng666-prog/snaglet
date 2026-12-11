@@ -32,9 +32,6 @@ jest.mock('@server/services/ContextWindowService', () => ({
   // walk is covered by ContextWindowService.test.ts (findCurrentRunBoundary).
   findCurrentRunBoundary: (messages: unknown[]) => messages.length,
 }));
-jest.mock('@server/services/SummaryService', () => ({
-  summaryService: { getThreadSummary: async () => null },
-}));
 jest.mock('@server/services/settings', () => ({
   settingsService: { read: async () => 12 },
 }));

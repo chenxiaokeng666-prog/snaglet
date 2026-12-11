@@ -1,15 +1,12 @@
 /**
- * bundleVendoredEntry — the shared "virtual @snaglet/sdk + esbuild" core
- * into a self-contained CJS file" core, extracted so custom TOOLS and
- * custom HOOKS build the exact same way with no drift.
+ * bundleVendoredEntry builds a custom tool or hook into a self-contained CJS
+ * file, so tools and hooks are built the same way.
  *
  * It sidesteps the install seam identically for both:
  *   1. Resolve `@snaglet/sdk` from Snaglet-owned in-memory source instead of installing it.
  *   2. Bundle with the server's own esbuild JS API — no `pnpm install`, no
  *      network, no reliance on an on-PATH esbuild binary.
- *   3. `alias` pins the bare `@snaglet/sdk` specifier to the vendored file so
- *      resolution is deterministic regardless of node_modules layout.
- *   4. Emit CommonJS so `node <out>` runs it regardless of the folder's
+ *   3. Emit CommonJS so `node <out>` runs it regardless of the folder's
  *      `package.json` `type`.
  *
  * The caller supplies the generated ENTRY source (which imports the author's
@@ -22,12 +19,7 @@ import { build as esbuild, type Plugin } from 'esbuild';
 import { mkdir, readFile, rename, writeFile } from 'fs/promises';
 import path from 'path';
 import { safeJsonParse } from '@snaglet/shared/utils';
-import {
-  removeLegacySdkCopy,
-  SDK_RUNTIME_HASH,
-  SDK_RUNTIME_SOURCE,
-  SDK_SPECIFIER,
-} from './vendorSdk';
+import { SDK_RUNTIME_HASH, SDK_RUNTIME_SOURCE, SDK_SPECIFIER } from './vendorSdk';
 
 const SDK_NAMESPACE = 'snaglet-sdk-runtime';
 const BUNDLE_METADATA_SUFFIX = '.snaglet-build.json';
@@ -73,7 +65,7 @@ async function writeBundleMetadata(outfile: string): Promise<void> {
 }
 
 export interface BundleVendoredEntryOptions {
-  /** The author's folder — `resolveDir` for the entry + where the SDK is vendored. */
+  /** The author's folder — `resolveDir` for the entry. */
   dir: string;
   /** Generated TS entry source (imports `./tool` or `./hook` + wires stdin/stdout). */
   entrySource: string;
@@ -108,7 +100,6 @@ export async function bundleVendoredEntry(
   });
 
   await writeBundleMetadata(opts.outfile);
-  await removeLegacySdkCopy(opts.dir);
 
   return { warnings: result.warnings.map((w) => w.text).join('\n') };
 }

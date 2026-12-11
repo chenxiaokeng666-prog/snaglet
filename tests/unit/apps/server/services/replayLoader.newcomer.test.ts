@@ -30,7 +30,7 @@ jest.mock('@snaglet/db/tables/agents', () => ({
 }));
 
 import { buildReplayPayload } from '@server/services/SocketService/handlers/chatPhases/replayLoader';
-import type { CompactionRecord } from '@server/services/summary/compactionRecord';
+import type { CompactionRecord } from '@server/services/compaction/compactionRecord';
 
 const row = (n: number) => ({
   id: `m${n}`,

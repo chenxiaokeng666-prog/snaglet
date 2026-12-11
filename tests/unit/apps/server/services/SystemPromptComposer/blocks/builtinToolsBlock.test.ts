@@ -45,7 +45,7 @@ const ids = (tools: ResolvedAgentTool[]) => tools.map((at) => at.tool.id);
 
 const APPROVED = `## More built-in tools
 These are built in but left out of your tool list to keep every request small. Each takes two calls, with no search: \`tool({op: 'schema', name: '<id>'})\` for its parameters, then \`action({tool: '<id>', params: {...}})\`.
-- \`thread\`: read, create or update threads, post into another thread, send DMs.
+- \`thread\`: read, create or update threads, post into another thread.
 - \`subagent\`: hand a self-contained task to a helper that works in parallel.
 - \`calendar\`: events, reminders and what is on in a date range.
 - \`automation\`: wake yourself later or on a schedule.

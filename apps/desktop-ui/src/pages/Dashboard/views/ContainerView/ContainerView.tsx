@@ -5,7 +5,6 @@ import {
   useState,
   type FC,
   type MouseEvent as ReactMouseEvent,
-  type ReactNode,
 } from 'react';
 import { type ContainerTreeNode, type LibraryTreeChild } from '@desktop/utils/api';
 import type { ContainerCategory } from '@snaglet/shared/constants';
@@ -17,7 +16,6 @@ import { recordMove, type UndoMoveItem } from '@desktop/features/workspace-tree/
 import { useWorkspaceUndoShortcuts } from '@desktop/features/workspace-tree/undo/useWorkspaceUndoShortcuts';
 import type { MovableNodeKind } from '@desktop/features/workspace-tree/moveNode';
 import { partitionThreads } from '@desktop/features/workspace-tree/treeUtils';
-import { usePaneChromeActions } from '../../chrome/PaneChrome/PaneChrome';
 import { IconsGlyph, ListGlyph } from '@desktop/components/Icons';
 import { Segmented } from '@desktop/components';
 import { IconsMode } from './IconsMode';
@@ -68,12 +66,6 @@ interface ContainerViewProps {
    */
   onOpenNode?: (node: LibraryTreeChild) => void;
   /**
-   * When true, the Overview (project settings) tab is dropped — only the
-   * Contents grid renders. Used by the synthetic Workspace-root view, which
-   * has no project description or folder path to show.
-   */
-  hideOverview?: boolean;
-  /**
    * Project panes only: opens a table listed in the Tables section. Defaults
    * to the dashboard navigation's `openTable`; hosts without a pane of their
    * own (the wiki-link preview) pass their own handler.
@@ -96,7 +88,6 @@ const ContainerView: FC<ContainerViewProps> = ({
   container,
   propertiesRequestId,
   onOpenNode,
-  hideOverview = false,
   onOpenTable,
 }) => {
   const [viewMode, setViewMode] = useState<ViewMode>(() => {
@@ -134,10 +125,6 @@ const ContainerView: FC<ContainerViewProps> = ({
     return () => window.clearTimeout(t);
   }, [error]);
 
-  // The details dropdown (node Properties + project facets) shows atop the
-  // grid for every real container — suppressed only for the synthetic
-  // workspace root, which has no details.
-  const showDetails = !hideOverview;
   const isProject = category === 'project';
 
   // A project's threads arrive nested under it in the tree; they get their own
@@ -178,11 +165,6 @@ const ContainerView: FC<ContainerViewProps> = ({
     ),
     [viewMode]
   );
-
-  // The icon/list view toggle lives at the top of the Properties panel. A
-  // container view with no Properties panel (hideOverview, e.g. a project's
-  // own tabs) keeps it in the pane topbar instead (see RightZoneActions), so
-  // the mode can always be switched.
 
   const openContextMenu = (node: LibraryTreeChild, e: ReactMouseEvent) => {
     e.preventDefault();
@@ -361,7 +343,7 @@ const ContainerView: FC<ContainerViewProps> = ({
   // DetailsPanel — one unified dropdown with folder/git/description; every
   // other container gets the compact Properties dropdown. Both scroll with the
   // grid inside the body.
-  const propertiesPanel = !showDetails ? null : (
+  const propertiesPanel = (
     <>
       <div className={styles.viewRow}>
         <span className={styles.viewRowLabel}>View</span>
@@ -471,9 +453,7 @@ const ContainerView: FC<ContainerViewProps> = ({
       )}
     </div>
   );
-  // Properties pull out from the side (top in a skinny pane); hideOverview
-  // callers (e.g. the project's own tabs) get the bare grid.
-  return propertiesPanel ? (
+  return (
     <PropertiesPanel
       ariaLabel={isProject ? 'Project properties' : 'Container properties'}
       panel={propertiesPanel}
@@ -481,18 +461,7 @@ const ContainerView: FC<ContainerViewProps> = ({
     >
       {shell}
     </PropertiesPanel>
-  ) : (
-    <>
-      <RightZoneActions actions={viewToggle} />
-      {shell}
-    </>
   );
 };
 
 export { ContainerView };
-
-/** Registers right-edge topbar controls; mounted only when no PropertiesPanel owns the zone. */
-const RightZoneActions: FC<{ actions: ReactNode }> = ({ actions }) => {
-  usePaneChromeActions(actions, { zone: 'right' });
-  return null;
-};

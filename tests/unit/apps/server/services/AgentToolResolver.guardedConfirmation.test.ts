@@ -273,9 +273,6 @@ describe('real merged `thread` definition', () => {
       'remove_agents',
       'delete',
       'leave',
-      'dm_send',
-      'dm_list',
-      'dm_read',
     ]);
     expect((threadDefinition as { destructive?: boolean }).destructive).toBeUndefined();
 

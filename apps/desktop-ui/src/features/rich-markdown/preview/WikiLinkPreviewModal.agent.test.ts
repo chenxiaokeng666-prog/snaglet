@@ -26,7 +26,7 @@ describe('agent preview frame', () => {
     expect(agent).toMatch(/\n {2}height: auto;/);
   });
 
-  // A tab that fills its host (Direct messages: a chat) has no content height
+  // A tab that fills its host (Home: a chat) has no content height
   // to flow to; with `height: auto` the chat collapsed to its header strip.
   // AgentView marks such a tab with `data-fills-host` and the card then takes
   // the frame's full height, its view filling the body again.

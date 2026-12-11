@@ -6,18 +6,11 @@ import { useWs } from '@desktop/ws/useWs';
 /** At this share of the context window the ring and the bar turn to the warning color. */
 export const CONTEXT_WARNING_PERCENT = 80;
 
+// A fold, a clear or a trim changes what the agent's next turn sends.
 const THREAD_EVENTS: ReadonlySet<string> = new Set([
-  'socket:thread:compact:complete',
-  'socket:thread:summary',
+  'socket:thread:compacted',
   'socket:thread:cleared',
   'socket:thread:trimmed',
-]);
-
-// A new summary counts at once, even while the thread is still under the
-// auto-compaction threshold: otherwise a compaction would change no figure.
-const SUMMARY_EVENTS: ReadonlySet<string> = new Set([
-  'socket:thread:compact:complete',
-  'socket:thread:summary',
 ]);
 
 /**
@@ -33,26 +26,20 @@ export function useContextUsage(
   const [usage, setUsage] = useState<ThreadContextUsage | null>(null);
   const request = useRef(0);
 
-  const load = useCallback(
-    (applySummary: boolean) => {
-      const n = ++request.current;
-      const read = applySummary
-        ? threadsApi.getContextUsage(threadId, agentId, { applySummary: 'force' })
-        : threadsApi.getContextUsage(threadId, agentId);
-      read.then(
-        (next) => {
-          if (n === request.current) setUsage(next);
-        },
-        // A failed refresh keeps the last known figures.
-        () => undefined
-      );
-    },
-    [threadId, agentId]
-  );
+  const load = useCallback(() => {
+    const n = ++request.current;
+    threadsApi.getContextUsage(threadId, agentId).then(
+      (next) => {
+        if (n === request.current) setUsage(next);
+      },
+      // A failed refresh keeps the last known figures.
+      () => undefined
+    );
+  }, [threadId, agentId]);
 
   useEffect(() => {
     setUsage(null);
-    load(false);
+    load();
     return () => {
       request.current += 1;
     };
@@ -68,7 +55,7 @@ export function useContextUsage(
             : THREAD_EVENTS.has(raw.type) && payload?.threadId === threadId;
         if (!forThread) return;
         if (payload?.agentId != null && payload.agentId !== agentId) return;
-        load(SUMMARY_EVENTS.has(raw.type));
+        load();
       }),
     [addMessageListener, threadId, agentId, load]
   );

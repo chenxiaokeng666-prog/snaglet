@@ -467,8 +467,7 @@
   }
 }
 
-// Per-chip "×" remove button — only rendered when the consumer surface
-// owns the markdown source and passed an onChipRemove callback.
+// Per-chip "×" remove button for editable rich-text chips.
 .md-chip-remove {
   display: inline-flex;
   align-items: center;

@@ -113,8 +113,8 @@ export interface RunAgentTurnDeps {
    * they want to wake.
    */
   readonly dispatchMode: 'all' | 'mentioned';
-  /** A DM / home thread (`threads.kind = 'dm'`): no routing or group framing. */
-  readonly isDm?: boolean;
+  /** A home thread (`threads.kind = 'home'`): no routing or group framing. */
+  readonly isHomeThread?: boolean;
   /** A subagent helper's own thread (`threads.parent_thread_id` set). Fixed for the thread's life. */
   readonly isHelperThread?: boolean;
 

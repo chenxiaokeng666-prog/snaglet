@@ -70,7 +70,6 @@ const KIND_TO_ICON_CLASS: Partial<Record<SelectionKind, string>> = {
   doc: styles.crumbIconDoc,
   file: styles.crumbIconFile,
   thread: styles.crumbIconThread,
-  dm: styles.crumbIconThread,
   project: styles.crumbIconProject,
   image: styles.crumbIconImage,
 };

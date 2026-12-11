@@ -10,7 +10,6 @@ export interface CopyToClipboardButtonProps extends Omit<
   copiedTitle?: string;
   idleContent?: React.ReactNode;
   copiedContent?: React.ReactNode;
-  copiedDurationMs?: number;
   stopPropagation?: boolean;
   onCopySuccess?: () => void;
   onCopyError?: (error: unknown) => void;
@@ -22,7 +21,6 @@ export const CopyToClipboardButton: React.FC<CopyToClipboardButtonProps> = ({
   copiedTitle = 'Copied!',
   idleContent = <CopyIcon />,
   copiedContent = <CheckIcon />,
-  copiedDurationMs = 1500,
   stopPropagation = false,
   onClick,
   onCopySuccess,
@@ -52,6 +50,8 @@ export const CopyToClipboardButton: React.FC<CopyToClipboardButtonProps> = ({
         return;
       }
 
+      setCopied(false);
+
       try {
         if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
           throw new Error('Clipboard API is not available');
@@ -64,12 +64,12 @@ export const CopyToClipboardButton: React.FC<CopyToClipboardButtonProps> = ({
         if (timeoutRef.current !== null) {
           window.clearTimeout(timeoutRef.current);
         }
-        timeoutRef.current = window.setTimeout(() => setCopied(false), copiedDurationMs);
+        timeoutRef.current = window.setTimeout(() => setCopied(false), 1500);
       } catch (error) {
         onCopyError?.(error);
       }
     },
-    [copiedDurationMs, onClick, onCopyError, onCopySuccess, stopPropagation, value]
+    [onClick, onCopyError, onCopySuccess, stopPropagation, value]
   );
 
   return (

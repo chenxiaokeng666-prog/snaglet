@@ -43,7 +43,6 @@ import { generateId } from '@snaglet/shared/utils';
 import { settingsService } from '@server/services/settings';
 import { agentSettings } from '@server/services/settings/categories/agent';
 import * as utilityText from '@server/services/summary/generateUtilityText';
-import { summaryService } from '@server/services/SummaryService';
 import {
   resetEmbeddingProvider,
   setEmbeddingProvider,
@@ -75,14 +74,14 @@ export async function waitFor(
  */
 export function pinConversationCompaction(): void {
   let previous: string | undefined;
-  let generateSummary: ReturnType<typeof jest.spyOn<typeof utilityText, 'generateUtilityText'>>;
+  let summarize: ReturnType<typeof jest.spyOn<typeof utilityText, 'generateUtilityText'>>;
 
   beforeAll(() => {
     previous = process.env.COMPACT_CONVERSATIONS;
     process.env.COMPACT_CONVERSATIONS = 'true';
     // Fake only summary inference; retain real resolution, quality checks,
     // persisted summaries and replay compaction. No local model/network needed.
-    generateSummary = jest
+    summarize = jest
       .spyOn(utilityText, 'generateUtilityText')
       .mockResolvedValue(
         'The participants compared implementation options, recorded the tradeoffs, and continued discussing the next verification steps.'
@@ -90,7 +89,7 @@ export function pinConversationCompaction(): void {
   });
 
   afterAll(() => {
-    generateSummary.mockRestore();
+    summarize.mockRestore();
     if (previous === undefined) delete process.env.COMPACT_CONVERSATIONS;
     else process.env.COMPACT_CONVERSATIONS = previous;
   });
@@ -238,20 +237,6 @@ export async function createScenario(opts: CreateScenarioOptions): Promise<Scena
     await ThreadParticipants.addParticipant({ threadId, agentId: ids[spec.key]! });
   }
 
-  // Final replies also schedule summaries in the background. Drain those
-  // before deleting fixture rows/settings, so cleanup cannot race inference.
-  const summaryPasses = new Set<Promise<unknown>>();
-  const originalGenerateSummary = summaryService.generateSummary.bind(summaryService);
-  const summarySpy = jest.spyOn(summaryService, 'generateSummary').mockImplementation((input) => {
-    const pass = originalGenerateSummary(input);
-    summaryPasses.add(pass);
-    void pass.then(
-      () => summaryPasses.delete(pass),
-      () => summaryPasses.delete(pass)
-    );
-    return pass;
-  });
-
   // Capture every thread broadcast the real dispatch emits. The singleton has
   // no connected clients under jest, so the original call is a cheap no-op —
   // we record, then delegate.
@@ -287,8 +272,6 @@ export async function createScenario(opts: CreateScenarioOptions): Promise<Scena
   };
 
   const cleanup = async (): Promise<void> => {
-    while (summaryPasses.size) await Promise.allSettled([...summaryPasses]);
-    summarySpy.mockRestore();
     (wsService as { broadcastToChannel: typeof wsService.broadcastToChannel }).broadcastToChannel =
       originalBroadcast;
     resetScriptedProvider();

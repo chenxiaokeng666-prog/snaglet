@@ -39,14 +39,8 @@ jest.mock('@server/services/HookService', () => ({ hooks: { emit: jest.fn() } })
 jest.mock('@server/services/EmbeddingService', () => ({
   syncMessageEmbedding: jest.fn().mockResolvedValue(undefined),
 }));
-jest.mock('@server/services/SummaryService', () => ({
-  summaryService: { generateSummary: jest.fn().mockResolvedValue({ status: 'not-due' }) },
-}));
 jest.mock('@server/services/summary/summaryHalt', () => ({
   haltOnSummaryFailure: jest.fn(),
-}));
-jest.mock('@server/services/summary/scheduleCompactionMemoryExtraction', () => ({
-  scheduleCompactionMemoryExtraction: jest.fn(),
 }));
 jest.mock('@server/services/SocketService/outboundMessageLinter', () => ({
   lintWorkspaceReferencesInMessage: (...a: unknown[]) => lintMock(...a),

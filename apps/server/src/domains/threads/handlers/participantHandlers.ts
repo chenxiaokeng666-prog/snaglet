@@ -134,10 +134,10 @@ export function registerParticipantRoutes(router: Router): void {
       if (!thread) {
         throw new AppError('Thread not found', ErrorCode.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
       }
-      // A DM is between exactly its two parties; nobody joins one.
-      if (thread.kind === 'dm') {
+      // A home thread belongs to its agent and the users; nobody else joins.
+      if (thread.kind === 'home') {
         throw new ConflictError(
-          "Participants can't be added to a DM conversation: a DM is between exactly two parties."
+          "Participants can't be added to a home thread: it belongs to its agent and the user."
         );
       }
       if (thread.parentThreadId) {
@@ -208,11 +208,10 @@ export function registerParticipantRoutes(router: Router): void {
       if (!thread) {
         throw new AppError('Thread not found', ErrorCode.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
       }
-      // A DM keeps both its parties: one left alone would still hold the
-      // pair's thread, which then neither lists nor reads for the other.
-      if (thread.kind === 'dm') {
+      // A home thread keeps its agent: the thread exists for it alone.
+      if (thread.kind === 'home') {
         throw new ConflictError(
-          "Participants can't be removed from a DM conversation: a DM is between exactly two parties. Delete the conversation instead."
+          "Participants can't be removed from a home thread: it belongs to its agent and the user."
         );
       }
       if (thread.parentThreadId) {

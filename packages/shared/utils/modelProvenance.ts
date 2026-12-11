@@ -1,6 +1,6 @@
 /**
  * Shared helpers for summary provenance: the `model_used` stamp that
- * `SummaryService` writes on every thread-summary version as
+ * the compaction service writes on every thread-summary version as
  * `` `${providerId}/${modelId}` `` (e.g. `anthropic/claude-opus-4`).
  *
  * Shared so the two places a summary is read — the summary card in the UI and

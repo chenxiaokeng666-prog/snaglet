@@ -1,7 +1,6 @@
 import { useEffect, useState, type FC } from 'react';
 import { Button, Section } from '@desktop/components';
 import { threadsApi } from '@desktop/utils/api';
-import { CompactAllAgentsPanel } from './CompactAllAgentsPanel';
 import { InfoHint } from './InfoHint';
 import styles from './ChatSettings.module.scss';
 
@@ -100,7 +99,6 @@ export const HistorySection: FC<HistorySectionProps> = ({
           {trimResult}
         </p>
       )}
-      {!helperThread && <CompactAllAgentsPanel threadId={threadId} />}
     </Section>
   );
 };

@@ -10,7 +10,16 @@
  */
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, jest } from '@jest/globals';
-import { getDb, Containers, Docs, Threads, ThreadParticipants, Messages, Users } from '@snaglet/db';
+import {
+  getDb,
+  Agents,
+  Containers,
+  Docs,
+  Threads,
+  ThreadParticipants,
+  Messages,
+  Users,
+} from '@snaglet/db';
 import { cloneNode, MAX_CLONE_NODES } from '@server/domains/clone/NodeCloneService';
 
 const PREFIX = 'clone-test';
@@ -221,27 +230,28 @@ describe('cloneNode — thread (config-only)', () => {
   });
 });
 
-describe('cloneNode — DM thread', () => {
-  const DM = `${PREFIX}-dm-src`;
+describe('cloneNode — home thread', () => {
+  const HOME = `${PREFIX}-home-src`;
+  const AGENT = `${PREFIX}-agent`;
 
-  afterAll(cleanup);
-
-  beforeAll(async () => {
-    await Threads.create({
-      id: DM,
-      title: 'Test Agent A ↔ Test User',
-      kind: 'dm',
-      dmPairKey: `${PREFIX}-member-a:${PREFIX}-member-b`,
-    });
+  afterAll(async () => {
+    await cleanup();
+    await getDb().query(`DELETE FROM public.members WHERE agent_id = $1`, [AGENT]);
+    await getDb().query(`DELETE FROM public.agents WHERE id = $1`, [AGENT]);
   });
 
-  it('refuses to copy a DM thread and writes nothing', async () => {
+  beforeAll(async () => {
+    await Agents.create({ id: AGENT, name: 'Test Agent A' });
+    await Threads.create({ id: HOME, title: 'Test Agent A', kind: 'home', homeAgentId: AGENT });
+  });
+
+  it('refuses to copy a home thread and writes nothing', async () => {
     const before = await getDb().query<{ n: number }>(
       `SELECT count(*)::int AS n FROM public.threads`
     );
-    await expect(cloneNode({ sourceId: DM, targetContainerId: null })).rejects.toMatchObject({
+    await expect(cloneNode({ sourceId: HOME, targetContainerId: null })).rejects.toMatchObject({
       statusCode: 400,
-      message: expect.stringMatching(/direct message/i),
+      message: expect.stringMatching(/home thread and cannot be copied; fork it instead/i),
     });
     const after = await getDb().query<{ n: number }>(
       `SELECT count(*)::int AS n FROM public.threads`

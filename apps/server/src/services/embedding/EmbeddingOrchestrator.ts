@@ -221,14 +221,14 @@ export async function embedNode(input: EmbedNodeInput): Promise<EmbedNodeResult>
     await Embeddings.deleteByNodeId(nodeId);
     return { ok: false, skipped: 'ineligible', error: 'Injected messages are not embeddable.' };
   }
-  // Helper and DM threads stay out of search, so their messages get no vector
+  // Helper and home threads stay out of search, so their messages get no vector
   // (and lose any they had). The sweeps apply the same rule in SQL.
   if (message && (await isHiddenThread(message.threadId))) {
     await Embeddings.deleteByNodeId(nodeId);
     return {
       ok: false,
       skipped: 'ineligible',
-      error: 'Messages in a subagent helper thread or a DM thread are not embeddable.',
+      error: 'Messages in a subagent helper thread or a home thread are not embeddable.',
     };
   }
 

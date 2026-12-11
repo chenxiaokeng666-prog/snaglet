@@ -4,7 +4,7 @@ import { readTrimmedString, clamp } from '@snaglet/shared/utils';
 import { isAgentRunEndedRow } from '@server/services/SocketService/agentRunEnded';
 import type { ToolHandler } from '@server/services/ToolService/types';
 import {
-  assertNotDmThread,
+  assertNotHomeThread,
   resolveTargetThreadId,
   threadNotFoundError,
 } from '@server/services/ToolService/lib/targetThread';
@@ -21,7 +21,7 @@ const tool: ToolHandler = async (input, _settings, context) => {
 
   const thread = await Threads.findById(threadId);
   if (!thread) throw await threadNotFoundError('thread_read', threadId, context);
-  await assertNotDmThread('thread op:read', threadId, context, { allowOwnThread: true });
+  await assertNotHomeThread('thread op:read', threadId, context, { allowOwnThread: true });
 
   const messages = await Messages.listForThreadRead(threadId, {
     limit: resolveLimit(input.limit),

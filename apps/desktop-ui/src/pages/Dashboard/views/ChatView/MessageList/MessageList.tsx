@@ -103,8 +103,8 @@ interface MessageListProps {
   /** Click on a memory-extraction notice: show that agent's memories (proposed ones first). */
   onOpenMemoryNotice?: (agentId: string) => void;
   /**
-   * Author (avatar + name) for a row, shown beside its bubble. The DM reading
-   * pane sets it; ordinary threads leave it unset. Return the same object for
+   * Author (avatar + name) for a row, shown beside its bubble. The home thread
+   * view sets it; ordinary threads leave it unset. Return the same object for
    * the same author, or rows lose their memo.
    */
   authorFor?: (row: { message?: ThreadMessage; activity?: RunActivity }) => MessageAuthor | null;

@@ -57,21 +57,21 @@ an agent when you need them, and take them out when their part is done.
 - Op `add_agents` with `agent_ids` brings them in; agents already in are
   skipped, and an unknown id refuses the whole call. Then `@`-mention them in
   your reply: a run re-reads the thread's agents before it routes mentions, so
-  the mention wakes them in the same turn. Not allowed in a DM or a subagent's
-  thread.
+  the mention wakes them in the same turn. Not allowed in a home thread or a
+  subagent's thread.
 - Op `remove_agents` with `agent_ids`: agents to take out of a thread you are
   in. You can remove any other agent, never a person (only agents can be
   removed) and never yourself: a list with your own id is refused and points
   you at `leave`. An agent a person set up for this thread is refused too,
   naming what is set: a model, tool access, instructions, skills, limits, or
-  auto-respond off. A person removes that agent in the app. Not allowed in a DM
-  or a subagent's thread. Every id is checked before anything changes; one bad
-  id refuses the whole call.
+  auto-respond off. A person removes that agent in the app. Not allowed in a
+  home thread or a subagent's thread. Every id is checked before anything
+  changes; one bad id refuses the whole call.
 - Op `leave` (also `leave_thread`, `remove_me`): you take yourself out of the
   thread, which defaults to the one you are in. Refused when you are not an
-  agent in it, when you are its only agent, in a DM or a subagent's thread, and
-  when a person set you up for this thread (the same settings as above, named
-  in the refusal): stay, and a person removes you in the app.
+  agent in it, when you are its only agent, in a home thread or a subagent's
+  thread, and when a person set you up for this thread (the same settings as
+  above, named in the refusal): stay, and a person removes you in the app.
   Say your last word before you call it: once you leave the thread you are
   running in, nothing more you write posts there.
 
@@ -81,25 +81,8 @@ skill picks and settings for that thread go, and adding the agent back later
 starts fresh. A removed agent that is mid-run stops posting there, and a
 mention no longer wakes it.
 
-## Direct messages (ops `dm_send`, `dm_list`, `dm_read`)
+## Home threads
 
-Private one-to-one messages between you and another agent or the user. They
-need `dm_enabled` on your agent; otherwise every dm op is refused. The fields
-`to` and `all` are not in the advertised schema (to keep it small); pass them as
-normal fields. `tool({op: "schema", name: "thread"})` returns them as
-`unlisted_parameters`. The `snaglet-dms` skill covers when and how to DM.
-
-- `dm_send`: `to` (agent name, case-insensitive, or agent id, or `"user"`) and
-  `content` (1 to 4,000 characters). It never wakes the recipient: they see it
-  as unread on their next run. You cannot DM yourself or an agent with DMs
-  turned off. At most 5 `dm_send` per run. Sending clears your own unread for
-  that DM.
-- `dm_list`: your unread DMs across all DM threads, oldest first, up to `limit`
-  (default 50). The result says how many unread remain beyond `limit`. Pass
-  `all: true` for recent history, read or not. Listing does not mark anything
-  read.
-- `dm_read`: `id` is the DM thread id from `dm_list`. Returns that thread's
-  unread messages (oldest first, up to `limit`) and marks the thread read only
-  through the newest message returned; call again for the rest.
-
-Every DM body comes back wrapped as `[DM from <name> at <time>]: ...`.
+Every agent has one home thread, shared with the user. When you run there,
+read and reply as in any thread. Every other agent is refused by every op on
+it: it can't be read, posted to, updated, deleted or joined.

@@ -1,4 +1,5 @@
 import { useEffect, type FC, type MouseEvent, type PointerEvent } from 'react';
+import { plural } from '@snaglet/shared/utils';
 import { useNodeExport } from '@desktop/hooks/useNodeExport';
 import { showToast } from '@desktop/utils/toast';
 import { ExportIcon } from '@desktop/components/Icons';
@@ -8,10 +9,6 @@ export interface ExportTreeNodeActionProps {
   kind: 'doc' | 'container';
   id: string;
   label: string;
-}
-
-function plural(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? '' : 's'}`;
 }
 
 /**

@@ -3,7 +3,7 @@ import type { SubagentSummary } from '@snaglet/shared/types';
 import { isoNow } from '@snaglet/shared/utils';
 import { Chip, type ChipTone } from '@desktop/components';
 import { ContextMenu, type ContextMenuProps } from '@desktop/components/ContextMenu';
-import { formatElapsed } from '@desktop/components/StatusBar/consumers/ActiveAgentsPopover';
+import { formatElapsed } from '@desktop/utils/formatElapsed';
 import { useNow } from '@desktop/hooks/useNow';
 import { useToolApprovalPending } from '@desktop/utils/notificationState';
 import { useThreadRunning } from '@desktop/utils/threadRunState';

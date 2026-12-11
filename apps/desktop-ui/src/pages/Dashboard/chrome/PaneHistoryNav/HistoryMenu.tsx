@@ -20,7 +20,6 @@ const KIND_TO_ICON_CLASS: Record<SelectionKind, string> = {
   container: styles.iconContainer,
   doc: styles.iconDoc,
   thread: styles.iconThread,
-  dm: styles.iconThread, // a DM conversation is a thread
   project: styles.iconProject,
 
   profile: styles.iconAgent, // profile is the human peer — reuse the agent tint

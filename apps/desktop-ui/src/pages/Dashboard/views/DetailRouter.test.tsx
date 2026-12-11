@@ -93,13 +93,6 @@ vi.mock('./AgentView', async () => {
   };
 });
 vi.mock('./ChatView', () => ({ ChatView: stubs.nothing }));
-vi.mock('./DmView', async () => {
-  const { createElement } = await import('react');
-  return {
-    DmView: ({ threadId }: { threadId: string }) =>
-      createElement('div', { 'data-testid': 'dm-view' }, `dm ${threadId}`),
-  };
-});
 vi.mock('./FileView', () => ({ FileView: stubs.nothing }));
 vi.mock('./ProfileView', () => ({ ProfileView: stubs.nothing }));
 vi.mock('./StorageView', () => ({ StorageView: stubs.nothing }));
@@ -490,13 +483,5 @@ describe('DetailRouter panes under an archived folder', () => {
     expect(screen.getAllByText("This item isn't available")).toHaveLength(2);
     expect(screen.getAllByText(/It was archived/)).toHaveLength(2);
     expect(screen.getByText('doc doc-3 (mounted for doc-3)')).toBeInTheDocument();
-  });
-});
-
-describe('DetailRouter DM thread', () => {
-  it('routes a DM selection to the DM reading pane', () => {
-    const threadId = 'thread-dm-1111111111111-aaaaaaaaa';
-    render(<DetailRouter selection={{ kind: 'dm', thread_id: threadId }} />);
-    expect(screen.getByTestId('dm-view')).toHaveTextContent(`dm ${threadId}`);
   });
 });

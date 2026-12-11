@@ -11,10 +11,6 @@
  *                       feature (git, sqlite3, rg, pnpm, claude, npx, cupsfilter)
  *                       The shell set plus proxy, CA, ssh and git-config settings.
  *
- * buildShellEnv can also stamp a per-run git identity for an agent run, so
- * commits made from an agent shell are authored by the agent (see
- * buildAgentGitIdentityEnv).
- *
  * None of them ever passes DB credentials, API keys, AES keys, or OAuth secrets.
  */
 
@@ -115,84 +111,18 @@ export function buildToolEnv(extra: Record<string, string | undefined> = {}): No
   return pickEnv(TOOL_ENV_KEYS, allowedExtra);
 }
 
-/** The running agent, as known from the tool call's context. */
-export interface ShellEnvAgent {
-  id?: string | null;
-  name?: string | null;
-  /**
-   * The user's own git email (see gitUserEmail.ts). When absent the commit
-   * gets an inert `<id>@agents.snaglet.invalid` address so it still succeeds.
-   */
-  email?: string | null;
-}
-
-const AGENT_NAME_SUFFIX = ' (Snaglet agent)';
-const AGENT_NAME_MAX = 80;
-const AGENT_EMAIL_DOMAIN = 'agents.snaglet.invalid';
-const AGENT_EMAIL_LOCAL_MAX = 64;
-
-function sanitizeAgentName(name: string): string {
-  const cleaned = name
-    .normalize('NFC')
-    // control + format characters (newlines, NUL, bidi marks), then quote and
-    // address-delimiter characters git would strip or mis-parse.
-    .replace(/[\p{Cc}\p{Cf}\u2028\u2029]/gu, ' ')
-    .replace(/["'`<>\\]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  return cleaned.slice(0, AGENT_NAME_MAX - AGENT_NAME_SUFFIX.length).trim();
-}
-
-/** Reduce an id to [a-z0-9._-] so it is always a valid, inert mail local part. */
-function sanitizeAgentEmailLocal(id: string): string {
-  return id
-    .toLowerCase()
-    .replace(/[^a-z0-9._-]+/g, '-')
-    .replace(/^[-.]+|[-.]+$/g, '')
-    .slice(0, AGENT_EMAIL_LOCAL_MAX)
-    .replace(/[-.]+$/g, '');
-}
-
-/**
- * Per-run git identity for an agent shell: commits made from it show the agent
- * as author and committer name, e.g. `Patty (Snaglet agent)`, with the user's own
- * email so they stay the author of record on GitHub. Without a configured
- * email the address is `<id>@agents.snaglet.invalid` (.invalid is reserved, so it
- * can never be a real mailbox). Returns
- * {} when the agent is unknown or nothing usable survives sanitizing, so the
- * machine's own git identity applies. Pure: built per call from that call's
- * agent, so concurrent agents never share or mix identities.
- */
-export function buildAgentGitIdentityEnv(agent?: ShellEnvAgent | null): Record<string, string> {
-  const local = sanitizeAgentEmailLocal(String(agent?.id ?? ''));
-  if (!local) return {};
-  const base = sanitizeAgentName(String(agent?.name ?? '')) || local;
-  const name = `${base}${AGENT_NAME_SUFFIX}`;
-  const email = agent?.email || `${local}@${AGENT_EMAIL_DOMAIN}`;
-  return {
-    GIT_AUTHOR_NAME: name,
-    GIT_AUTHOR_EMAIL: email,
-    GIT_COMMITTER_NAME: name,
-    GIT_COMMITTER_EMAIL: email,
-  };
-}
-
 /**
  * Broader safe env for user-authorized shell commands.
  * Includes shell/user/locale vars so CLI tools (git, curl, etc.) work correctly.
- * Still never exposes server secrets. Pass `agent` for an agent run to add the
- * per-run git identity; explicit `extra` entries win over it.
+ * Still never exposes server secrets. Commits made from it take the machine's
+ * own git identity (`git config user.name` / `user.email`).
  */
-export function buildShellEnv(
-  extra: Record<string, string | undefined> = {},
-  agent?: ShellEnvAgent | null
-): NodeJS.ProcessEnv {
+export function buildShellEnv(extra: Record<string, string | undefined> = {}): NodeJS.ProcessEnv {
   // PATH comes from the user's login shell once resolved (see loginShellPath):
   // an app launched from the Dock inherits only /usr/bin:/bin:/usr/sbin:/sbin.
   const path = shellPath();
   return pickEnv(SHELL_ENV_KEYS, {
     ...(path ? { PATH: path } : {}),
-    ...buildAgentGitIdentityEnv(agent),
     ...extra,
   });
 }

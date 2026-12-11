@@ -139,26 +139,6 @@ class EmbeddingModelClass extends Model<EmbeddingRow, CreateEmbeddingInput> {
     return row ? this.mapRow(row) : null;
   }
 
-  /** Delete an embedding by id. */
-  override async delete(id: string): Promise<boolean> {
-    const result = await this.pool.query(`DELETE FROM public.embeddings WHERE id = $1`, [id]);
-    return (result.rowCount ?? 0) > 0;
-  }
-
-  /** Paginated list across all embeddings. */
-  override async list(opts?: { limit?: number; offset?: number }): Promise<EmbeddingRow[]> {
-    const limit = opts?.limit ?? 100;
-    const offset = opts?.offset ?? 0;
-    const rows = await this.rawQuery<EmbeddingRawRow>(
-      `SELECT ${SELECT_COLS}
-       FROM public.embeddings e
-       ORDER BY e.created_at DESC
-       LIMIT $1 OFFSET $2`,
-      [limit, offset]
-    );
-    return rows.map((r) => this.mapRow(r));
-  }
-
   /** List embeddings for a node, optionally filtered by model_id. */
   async listByNode(nodeId: string, modelId?: string): Promise<EmbeddingRow[]> {
     const where = ['e.node_id = $1'];
@@ -271,17 +251,6 @@ class EmbeddingModelClass extends Model<EmbeddingRow, CreateEmbeddingInput> {
     const result = await this.pool.query(`DELETE FROM public.embeddings WHERE model_id = $1`, [
       modelId,
     ]);
-    return result.rowCount ?? 0;
-  }
-
-  /** Delete all embeddings whose node is of the given type (e.g. 'file'). */
-  async deleteByNodeType(nodeType: string): Promise<number> {
-    const result = await this.pool.query(
-      `DELETE FROM public.embeddings e
-       USING public.nodes n
-       WHERE n.id = e.node_id AND n.type::text = $1`,
-      [nodeType]
-    );
     return result.rowCount ?? 0;
   }
 

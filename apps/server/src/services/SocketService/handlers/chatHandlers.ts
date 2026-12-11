@@ -12,7 +12,6 @@ import { activeRunTracker } from '@server/services/ActiveRunTracker';
 import { syncMessageEmbedding } from '@server/services/EmbeddingService';
 import { syncMessageEntities } from '@server/services/NlpEntityService';
 import { getSession, setSessionParticipants } from '../store';
-import { isThreadCompacting } from './compactHandlers';
 import {
   getSummaryHalt,
   isThreadSummaryHalted,
@@ -51,7 +50,6 @@ export interface ChatSendPayload {
   message: string;
   isRetry?: boolean;
   parallelDispatch?: boolean;
-  source?: 'user' | 'mention-handoff';
   /**
    * Voice: when true, the persisted user message is stamped
    * `metadata.source = 'voice'` (an honest transcript mark). Does not change
@@ -99,7 +97,7 @@ export async function processChatSend(
   }
 ): Promise<void> {
   {
-    const { sessionId, message, isRetry, parallelDispatch, source, voiceOriginated, from } =
+    const { sessionId, message, isRetry, parallelDispatch, voiceOriginated, from } =
       payload ?? ({} as ChatSendPayload);
     const session = await getSession(sessionId);
 
@@ -111,29 +109,13 @@ export async function processChatSend(
       return;
     }
 
-    // Mention-handoffs are continuation of an already-running conversation, not
-    // new user intent. Compaction would block the chain silently; letting the
-    // handoff through is safe because the receiving agent resolves its context
-    // at run-time (post-compaction).
-    if (isThreadCompacting(session.threadId) && source !== 'mention-handoff') {
-      wsService.sendToClient(meta.clientId, {
-        type: 'socket:error',
-        payload: {
-          sessionId,
-          threadId: session.threadId,
-          message: 'Thread is compacting — try again in a moment.',
-        },
-      });
-      return;
-    }
-
     // A thread whose compaction path is broken is not usable: its next turn
     // would run on a context nobody can compact. The block is lifted lazily,
     // here — one resolver pass proves a working summary model was set (and, for
     // a model that failed at call time, that it is a different model), so a
-    // repaired thread unblocks on the very send that repairs it. Unlike the
-    // compaction latch above this applies to mention-handoffs too: the
-    // continuation is exactly what must not proceed.
+    // repaired thread unblocks on the very send that repairs it. This applies
+    // to mention-handoffs too: the continuation is exactly what must not
+    // proceed.
     if (isThreadSummaryHalted(session.threadId)) {
       const proceed = await liftSummaryHaltAndReplayWakes(session.threadId);
       if (!proceed) {

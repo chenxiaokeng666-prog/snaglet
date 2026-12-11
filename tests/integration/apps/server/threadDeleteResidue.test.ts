@@ -242,7 +242,7 @@ afterAll(() => {
 
 beforeEach(async () => {
   await sql(
-    `DELETE FROM public.nodes WHERE id IN (SELECT id FROM public.threads WHERE kind = 'dm')`
+    `DELETE FROM public.nodes WHERE id IN (SELECT id FROM public.threads WHERE kind = 'home')`
   );
 });
 

@@ -1,5 +1,5 @@
 import type { TableEntryValue } from '@snaglet/shared/types';
-import { userTimeZone } from '@snaglet/shared/utils';
+import { plural, userTimeZone } from '@snaglet/shared/utils';
 import type {
   AgentEntriesResult,
   AgentListEntriesResult,
@@ -21,10 +21,6 @@ const ITEM_TITLE_MAX = 60;
 const NO_TABLES = 'No tables yet. Create one with table {op: "schema", table, fields}.';
 /** Options a table list shows per select field before `…+N`; `{table}` shows them all. */
 const LISTED_OPTIONS = 8;
-
-function plural(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`;
-}
 
 function rowCount(table: AgentTableSummary): string {
   return `${table.rows}${table.rowsCapped ? '+' : ''}`;

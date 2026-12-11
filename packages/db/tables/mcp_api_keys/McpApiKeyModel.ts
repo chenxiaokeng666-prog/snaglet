@@ -56,13 +56,6 @@ class McpApiKeyModelClass extends Model<McpApiKeyRow> {
     );
   }
 
-  override async findById(id: string): Promise<McpApiKeyRow | null> {
-    return this.queryOne<McpApiKeyRow>(
-      `SELECT ${KEY_COLUMNS} FROM public.mcp_api_keys WHERE id = $1`,
-      [id]
-    );
-  }
-
   /** Rename the client connection without changing its credential or member identity. */
   async rename(id: string, name: string): Promise<McpApiKeyRow | null> {
     return this.queryOne<McpApiKeyRow>(

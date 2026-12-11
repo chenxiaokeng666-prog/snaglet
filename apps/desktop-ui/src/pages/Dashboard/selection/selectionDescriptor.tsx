@@ -2,7 +2,6 @@ import { type ReactNode } from 'react';
 import {
   BoxIcon,
   ChatBubbleIcon,
-  DmsViewIcon,
   DocIcon,
   HookIcon,
   ImageIcon,
@@ -35,7 +34,6 @@ export type SelectionKind =
   | 'doc'
   | 'file'
   | 'thread'
-  | 'dm'
   | 'image'
   | 'calendar'
   | 'project'
@@ -263,14 +261,6 @@ function selectionDescriptor(
       id: selection.thread_id,
       title: selection.node?.title || `Thread ${selection.thread_id}`,
       icon: <ChatBubbleIcon />,
-    };
-  }
-  if (selection.kind === 'dm') {
-    return {
-      kind: 'dm',
-      id: selection.thread_id,
-      title: selection.title || 'Direct messages',
-      icon: <DmsViewIcon size={14} />,
     };
   }
   if (selection.kind === 'file') {

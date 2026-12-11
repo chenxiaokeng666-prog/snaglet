@@ -149,6 +149,7 @@ describe('Snaglet item chips and ids in text', () => {
   });
 
   it('writes chips with escaped titles that read back', () => {
+    expect(tableReferenceChip(DOC_B, 'Budget [draft]')).toBe(`[Budget \\[draft\\]](${DOC_B})`);
     const chip = tableReferenceChip(DOC_A, '[Draft] notes\\2\nnext');
     expect(chip).toBe(`[\\[Draft\\] notes\\\\2 next](${DOC_A})`);
     expect(tableReferenceIdsInText(chip)).toEqual([DOC_A]);

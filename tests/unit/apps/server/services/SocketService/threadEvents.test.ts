@@ -99,7 +99,7 @@ describe('emitThreadStartedEvent', () => {
     expect((msg.payload as Record<string, unknown>).message_type).toBe('thread_event');
   });
 
-  it('names no mode for a DM / home thread (no routing there)', async () => {
+  it('names no mode for a home thread (no routing there)', async () => {
     await emitThreadStartedEvent('thread-1', {
       participants: [{ agentId: 'agent-x', name: 'Penny' }],
       dispatchMode: null,

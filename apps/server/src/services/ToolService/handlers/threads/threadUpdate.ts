@@ -11,7 +11,7 @@ import { findProjectAncestor } from '@server/services/ToolService/lib/findProjec
 import { describeAgentCwd } from '@server/services/ToolService/lib/resolveAgentCwd';
 import { validateThreadWorkingDirectory } from '@server/services/ToolService/lib/threadWorkingDirectory';
 import {
-  assertNotDmThread,
+  assertNotHomeThread,
   resolveTargetThreadId,
   threadNotFoundError,
 } from '@server/services/ToolService/lib/targetThread';
@@ -215,7 +215,7 @@ const handler: ToolHandler = async (input, _settings, context) => {
 
   const existing = await Threads.findById(threadId);
   if (!existing) throw await threadNotFoundError('thread op:update', threadId, context);
-  await assertNotDmThread('thread op:update', threadId, context, { allowOwnThread: false });
+  await assertNotHomeThread('thread op:update', threadId, context, { allowOwnThread: false });
   if (typeof threadPatch.projectId === 'string') await assertProjectTarget(threadPatch.projectId);
 
   // The folder must be a real folder inside the project's folder (the same

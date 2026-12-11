@@ -46,16 +46,14 @@ describe('runModeBlock — constant realtime/routing teaching', () => {
     const text = (await runModeBlock(ctx()))!.text;
     const routing = text.split('\n').find((l) => l.startsWith('- **Routing modes.**')) ?? '';
     expect(routing.length).toBeLessThan(420);
-    expect(text).not.toMatch(
-      /snaglet-agent-collab|snaglet-group-threads|snaglet-other-threads|snaglet-dms/
-    );
+    expect(text).not.toMatch(/snaglet-agent-collab|snaglet-group-threads|snaglet-other-threads/);
   });
 
   it('says to post only when there is something new', async () => {
     const text = (await runModeBlock(ctx()))!.text;
     expect(text).toContain('Post only when you have something new; never a "still waiting" post.');
-    const dm = (await runModeBlock(ctx({ isDm: true })))!.text;
-    expect(dm).toContain('Post only when you have something new; never a "still waiting" post.');
+    const home = (await runModeBlock(ctx({ isHomeThread: true })))!.text;
+    expect(home).toContain('Post only when you have something new; never a "still waiting" post.');
   });
 
   it('is the single home of the no-fabricated-wakes rule: a claim needs the delivering action', async () => {
@@ -90,7 +88,11 @@ describe('runModeBlock — constant realtime/routing teaching', () => {
   });
 
   it('has no blank line after a heading', async () => {
-    for (const over of [{}, { isDm: true }, { agent: { parentAgentId: 'agent-orchestrator' } }]) {
+    for (const over of [
+      {},
+      { isHomeThread: true },
+      { agent: { parentAgentId: 'agent-orchestrator' } },
+    ]) {
       const text = (await runModeBlock(ctx(over as never)))!.text;
       expect(text).not.toMatch(/^#+ .*\n\n/m);
     }
@@ -119,12 +121,6 @@ describe('runModeBlock — thread skills are found through their catalog lines',
     expect(skillDescription('snaglet-agent-collab')).toContain("need another agent's help");
     expect(skillDescription('snaglet-group-threads')).toContain('in a thread with other agents');
     expect(skillDescription('snaglet-other-threads')).toContain('another thread');
-    expect(skillDescription('snaglet-dms')).toContain('before you DM');
-    expect(skillDescription('snaglet-dms')).toContain('unread DMs');
-  });
-
-  it('the thread tool description names the DM ops and their skill', () => {
-    expect(threadDefinition.description).toContain('dm_*: private DMs (snaglet-dms skill)');
   });
 
   it('stays identical for solo and group contexts (cache-stable)', async () => {
@@ -134,31 +130,32 @@ describe('runModeBlock — thread skills are found through their catalog lines',
   });
 });
 
-describe('runModeBlock — DM / home thread', () => {
+describe('runModeBlock — home thread', () => {
   it('says nothing about this thread routing or in-thread handoffs', async () => {
-    const text = (await runModeBlock(ctx({ isDm: true, dispatchMode: 'mentioned' })))!.text;
+    const text = (await runModeBlock(ctx({ isHomeThread: true, dispatchMode: 'mentioned' })))!.text;
     expect(text).not.toMatch(/snaglet-group-threads|handoff|Routing modes|in your reply wakes/i);
     expect(text).not.toMatch(/this thread.{0,40}(routing|mode)/i);
   });
 
   it('says the reply goes to the user and names no routing mode or @-tag', async () => {
     // Reaching agents in another thread (its routing, @-tags) is snaglet-other-threads.
-    const text = (await runModeBlock(ctx({ isDm: true })))!.text;
-    expect(text).toContain('between you and the user: your reply is the message and goes to them');
+    const text = (await runModeBlock(ctx({ isHomeThread: true })))!.text;
+    expect(text).toContain('your home thread, a conversation between you and the user');
+    expect(text).toContain('your reply is the message and goes to them');
     expect(text).not.toMatch(/routing|`mentioned`|`all`|`@`-tag|broadcast/i);
   });
 
   it('leaves the thread ops to the thread tool description and the skill to its catalog line', async () => {
-    const text = (await runModeBlock(ctx({ isDm: true })))!.text;
-    expect(text).not.toMatch(/snaglet-agent-collab|snaglet-other-threads|snaglet-dms|dm_send/);
+    const text = (await runModeBlock(ctx({ isHomeThread: true })))!.text;
+    expect(text).not.toMatch(/snaglet-agent-collab|snaglet-other-threads/);
     for (const op of ['read (', 'create (', 'send (']) {
       expect(threadDefinition.description).toContain(op);
     }
   });
 
-  it('is constant across DM threads (cache-stable)', async () => {
-    const a = (await runModeBlock(ctx({ isDm: true, dispatchMode: 'all' })))!.text;
-    const b = (await runModeBlock(ctx({ isDm: true, dispatchMode: 'mentioned' })))!.text;
+  it('is constant across home threads (cache-stable)', async () => {
+    const a = (await runModeBlock(ctx({ isHomeThread: true, dispatchMode: 'all' })))!.text;
+    const b = (await runModeBlock(ctx({ isHomeThread: true, dispatchMode: 'mentioned' })))!.text;
     expect(a).toBe(b);
   });
 });
@@ -198,16 +195,14 @@ describe('runModeBlock — helper (subagent) runs', () => {
       ...over,
     } as never);
 
-  it('drops routing, handoff, room and DM guidance a helper cannot act on', async () => {
+  it('drops routing, handoff and room guidance a helper cannot act on', async () => {
     const text = (await runModeBlock(helperCtx()))!.text;
     expect(text).toContain('## Your thread');
     for (const absent of [
       'Routing modes',
       'Handing off',
       'keep the room small',
-      'dm_send',
       'snaglet-agent-collab',
-      'snaglet-dms',
     ]) {
       expect(text).not.toContain(absent);
     }

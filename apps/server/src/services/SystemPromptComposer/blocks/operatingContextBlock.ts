@@ -16,9 +16,9 @@
  * you…") and rendered unconditionally: gating it on resolved runParams would
  * make the block vary with a transient resolution failure and bust the cache.
  * Three branches, each fixed for an agent row's or a thread's life: a
- * subagent helper gets no Creating skills section, a DM / home thread
- * (ctx.isDm), where the user and this agent are alone, is told nothing about
- * routing, and only an agent with the `doc` tool gets the Transclusions
+ * subagent helper gets no Creating skills section, a home thread
+ * (ctx.isHomeThread), where the user and this agent are alone, is told
+ * nothing about routing, and only an agent with the `doc` tool gets the Transclusions
  * paragraph: the syntax, who owns transcluded text and the no-loops rule; the
  * doc tool's description holds the read and edit mechanics.
  */
@@ -65,7 +65,7 @@ Link what you mention instead of pasting its content: a link, \`[Title](id)\`, r
 const TRANSCLUSIONS = `**Transclusions.** \`![title](doc-id)\` shows another doc's content in place, kept in sync; when you read the doc, it appears inside \`<transcluded-doc>\` tags. That text belongs to the other doc: editing it changes that doc and every doc that transcludes it. Transclude only content that must stay identical in several docs; otherwise link. A doc cannot transclude itself or any doc that transcludes it.`;
 
 export const operatingContextBlock: BlockBuilder = async (ctx) => {
-  const snaglet = whatSnagletIs(ctx.isDm ? THREADS_HOME : THREADS_ROUTED);
+  const snaglet = whatSnagletIs(ctx.isHomeThread ? THREADS_HOME : THREADS_ROUTED);
   const linking = ctx.agentTools?.some((at) => at.tool.id === 'doc')
     ? `${LINKING}\n\n${TRANSCLUSIONS}`
     : LINKING;

@@ -2,6 +2,7 @@ import { describe, test, expect } from '@jest/globals';
 import {
   assertValidIdentifier,
   quoteIdentifier,
+  likeLiteral,
   assertAllowedTable,
   assertNoImmutableTables,
   buildFilterClause,
@@ -229,5 +230,19 @@ describe('formatQueryRows', () => {
   test('appends a truncation note when rowCount exceeds the limit', () => {
     expect(formatQueryRows([{ id: 1 }], 10, 5)).toContain('(showing 1 of 10 rows)');
     expect(formatQueryRows([{ id: 1 }], 1, 5)).not.toContain('(showing');
+  });
+});
+
+describe('likeLiteral', () => {
+  test.each([
+    ['', ''],
+    ['plain text', 'plain text'],
+    ['\\', '\\\\'],
+    ['%', '\\%'],
+    ['_', '\\_'],
+    ['\\\\%%__', '\\\\\\\\\\%\\%\\_\\_'],
+    ['50%_off\\path', '50\\%\\_off\\\\path'],
+  ])('escapes literal pattern %j as %j', (input, expected) => {
+    expect(likeLiteral(input)).toBe(expected);
   });
 });

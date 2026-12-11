@@ -21,7 +21,7 @@ export { BoxIcon } from './BoxIcon';
 export { ChatBubbleIcon } from './ChatBubbleIcon';
 export { ChevronLeftIcon } from './ChevronLeftIcon';
 export { ChevronRightIcon } from './ChevronRightIcon';
-export { DmsViewIcon } from './DmsViewIcon';
+
 export { CheckIcon } from './CheckIcon';
 export { ColumnIcon } from './ColumnIcon';
 export { ContainerIcon } from './ContainerIcon';

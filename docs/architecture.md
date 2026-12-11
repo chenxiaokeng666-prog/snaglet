@@ -240,8 +240,8 @@ only after the commit, so the row always names a file that exists.
   `packages/db/tables/projects/ProjectModel.ts`. A folder can become a project, but a database
   trigger stops a project from turning back into a folder, because threads and tables point at it.
 - **Threads** (`threads`) belong to a project or to none, and never sit inside a folder.
-  `threads.kind` is `chat` or `dm`. Members and their per-thread overrides are in
-  `thread_participants`; messages are in `messages`. Thread digests and compacted history are in
+  `threads.kind` is `chat` or `home`. Members and their per-thread overrides are in
+  `thread_participants`; messages are in `messages`. Compacted history (folds) is in
   `thread_summaries`, and agent memory in `memories`.
 - **Docs** are markdown in `docs`, with saved versions in `doc_snapshots`
   (`packages/db/tables/docs/DocModel.ts`, `apps/server/src/domains/docs/`).

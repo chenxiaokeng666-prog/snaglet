@@ -57,13 +57,13 @@ describe('add_model tool', () => {
       display_name: 'GPT X',
       context_window_tokens: 128000,
       max_output_tokens: 16000,
-      metadata: { safetyMarginPct: 10, cacheTtl: '5m', summary: { maxWords: 200 } },
+      metadata: { safetyMarginPct: 10, cacheTtl: '5m', contextCompression: { tailMessages: 6 } },
     });
     expect(mockCreateModel).toHaveBeenCalledWith(
       'openai',
       'gpt-x',
       'GPT X',
-      { safetyMarginPct: 10, cacheTtl: '5m', summary: { maxWords: 200 } },
+      { safetyMarginPct: 10, cacheTtl: '5m', contextCompression: { tailMessages: 6 } },
       128000,
       16000
     );
@@ -148,17 +148,11 @@ describe('parseModelMetadata', () => {
     expect(parseModelMetadata({ contextCompression: { tokenBudgetRatio: 1.5 } })).toContain(
       'tokenBudgetRatio'
     );
-    expect(parseModelMetadata({ summary: { maxWords: 0 } })).toContain('maxWords');
   });
-  it('takes summary.tokenThreshold and does not accept the retired messageThreshold', () => {
-    expect(parseModelMetadata({ summary: { tokenThreshold: 12000 } })).toEqual({
-      summary: { tokenThreshold: 12000 },
-    });
-    expect(parseModelMetadata({ summary: { tokenThreshold: 0 } })).toContain('tokenThreshold');
-    expect(parseModelMetadata({ summary: { tokenThreshold: 1.5 } })).toContain('tokenThreshold');
-    const retired = parseModelMetadata({ summary: { messageThreshold: 10 } });
-    expect(retired).toContain('Unsupported summary key');
-    expect(retired).toContain('messageThreshold');
+  it('rejects summary as an unlisted key', () => {
+    expect(parseModelMetadata({ summary: { maxWords: 200 } })).toContain(
+      'Unsupported metadata key(s): summary'
+    );
   });
   it('passes valid nested metadata through', () => {
     expect(

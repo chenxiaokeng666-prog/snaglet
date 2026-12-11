@@ -1,0 +1,33 @@
+name: Release note
+
+# Every pull request to staging carries its own release note in its
+# description (`## Release note`: one user-facing line, or `None`), so pull
+# requests don't each edit CHANGELOG.md. This fails while the note is empty.
+# A separate workflow so editing the description re-runs only this check.
+
+on:
+  pull_request:
+    branches: [staging]
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-note-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  release-note:
+    name: Release note
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.22.0
+      - name: Check the release note
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: node scripts/release/release-notes.mjs check

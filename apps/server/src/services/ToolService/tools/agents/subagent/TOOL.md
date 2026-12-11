@@ -26,8 +26,9 @@ it small; pass them as normal fields.
 When a helper's thread goes quiet, Snaglet posts its last reply to you as a
 separate message: the report, or a question for you. If you are still working
 it lands at your next tool call; otherwise it wakes you. Only you see the
-report; the user sees one line in the thread and can open the helper's thread
-from the composer.
+report. In a group thread, another agent still working does not delay your
+wake; if it can't start you now, you wake when the thread goes idle. The user
+sees one line in the thread and can open the helper's thread from the composer.
 
 Never write or guess a report yourself. If you need the reports in this turn,
 call `wait` after starting the helpers; it returns their real reports. If you

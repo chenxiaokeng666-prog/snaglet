@@ -281,7 +281,7 @@ router.post(
     // every archived agent here too, via the same ghost purge the per-row Delete
     // uses. listArchived already excludes ghost, so it is never swept; the
     // real agent rows are deleted (their kept references repointed to ghost).
-    // An agent whose DM threads cannot go yet (a run still active in one is a
+    // An agent whose home thread cannot go yet (a run still active in it is a
     // 409) is kept for a later sweep, like a linked table below, instead of
     // aborting the sweep after earlier agents were already purged.
     const archivedAgents = await Agents.listArchived();

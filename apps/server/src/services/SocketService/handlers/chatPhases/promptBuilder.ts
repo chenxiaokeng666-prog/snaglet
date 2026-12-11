@@ -12,7 +12,7 @@ import { settingsService } from '@server/services/settings';
 import { toolSettings } from '@server/services/settings/categories/tool';
 import { condenseProcessedToolResults, logLlmPayload } from '../chatHelpers';
 import type { RunCompactor } from './runCompactor';
-import type { HistoryCompactor, HistoryCompactResult } from './historyCompactor';
+import type { HistoryCompactor } from './historyCompactor';
 import type { HistoryFoldState } from '@server/services/contextWindow/historyFold';
 import { stripResponsesState } from '@server/services/ProviderChatService/responsesReplay';
 
@@ -128,8 +128,8 @@ export async function buildPromptMessagesForIteration({
   runCompactor?: RunCompactor;
   /**
    * Folds the replayed history into a persisted compaction when compression would cut it.
-   * Omitted (or without `historyFold`) → compressMessages' synthesized digest stands in, as it
-   * did before compactions were persisted.
+   * Omitted (or without `historyFold`) → compressMessages' synthesized summary of the span stands
+   * in.
    */
   historyCompactor?: HistoryCompactor;
   /** The replay's unit spans and applied compaction; rewritten in place by a fold. */
@@ -138,10 +138,7 @@ export async function buildPromptMessagesForIteration({
    * A fold removed messages from the front of `agentMessages` (`removed` net of the one summary
    * message that replaced them): everything the caller indexes into the list shifts by that.
    */
-  onHistoryFolded?: (
-    result: Extract<HistoryCompactResult, { kind: 'compacted' }>,
-    removed: number
-  ) => void;
+  onHistoryFolded?: (removed: number) => void;
 }): Promise<ProviderMessage[]> {
   const condenseMinChars = await settingsService.read(toolSettings.condenseMinChars);
   const toolBulkBudget = await settingsService.read(toolSettings.toolBulkTokenBudget);
@@ -166,9 +163,9 @@ export async function buildPromptMessagesForIteration({
       stripResponsesState(agentMessages);
       stripResponsesState(condensedMessages);
     }
-    // When it trims, compressMessages injects the synthesized digest of the folded span as
+    // When it trims, compressMessages injects a synthesized summary of the folded span as
     // message[0], carrying the current roster/mode forward (a persisted compaction, below,
-    // replaces that digest with a model-written summary). `runBoundary` indexes
+    // replaces it with a model-written summary). `runBoundary` indexes
     // agentMessages, and stays valid against
     // condensedMessages because the condenser only rewrites tool_result content
     // in place — it never removes or reorders messages (see its module doc).
@@ -178,10 +175,6 @@ export async function buildPromptMessagesForIteration({
       condensedMessages,
       budget,
       runtimeAgent.systemPrompt,
-      // The thread digest is never context: a fold uses the persisted compaction, or the
-      // synthesized digest of exactly the folded span.
-      null,
-      undefined,
       compactionCarryForward,
       undefined, // quiet: no — the live turn path logs compactions at info
       runBoundary
@@ -204,7 +197,7 @@ export async function buildPromptMessagesForIteration({
     if (result.kind === 'compacted') {
       const removed = messagesBefore - agentMessages.length;
       runBoundary -= removed;
-      onHistoryFolded?.(result, removed);
+      onHistoryFolded?.(removed);
       compression = buildPayload();
     }
   }

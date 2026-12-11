@@ -12,7 +12,7 @@
  *
  * This is the SECOND FolderScanner instance in the codebase — it reuses the
  * generic scanner (scan-at-boot + debounced watch, crash-isolated) and the shared
- * vendor-SDK bundler, exactly as the scanner was designed for.
+ * SDK bundler, exactly as the scanner was designed for.
  *
  * Hooks are OBSERVERS: dispatch is fire-and-forget and never blocks the emitter;
  * a hook that throws or hangs is logged/killed and the message flow is unaffected.
@@ -39,10 +39,7 @@ import { currentChainDepth, currentHookChain } from '@server/realtime/runContext
 import { emitHookRegistryChanged } from '@server/realtime/surfaces/hookRuns';
 import { buildHookBundle, BUILT_HOOK_RELATIVE } from './buildHookBundle';
 import { bundleUsesCurrentSdk } from '@server/services/ToolService/customTools/bundleVendoredEntry';
-import {
-  removeLegacySdkCopy,
-  SDK_RUNTIME_HASH,
-} from '@server/services/ToolService/customTools/vendorSdk';
+import { SDK_RUNTIME_HASH } from '@server/services/ToolService/customTools/vendorSdk';
 import { ensureHookAuthoringSupport } from './hookAuthoringSupport';
 import { hookRunAsNotBuiltError, hookRunAsSaveError, resolveHookRunAsAgent } from './hookRunAs';
 import { hookRunLedger } from './HookRunLedger';
@@ -390,7 +387,6 @@ export class HookRegistryService {
     } catch {
       // A hook with no in-folder build (older layout) registers disabled.
     }
-    await removeLegacySdkCopy(folderPath);
     let row = await HookRegistrations.discover({
       id: `hook_${createHash('sha256').update(folderName).digest('hex').slice(0, 24)}`,
       name: folderName,

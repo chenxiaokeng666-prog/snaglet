@@ -18,7 +18,6 @@ import {
 } from '@server/services/SocketService/handlers/chatPhases/replayAssembly';
 import type { ContextBudget } from './budget';
 import { buildSummary } from './toolResultSummary';
-import { buildCompactionSummaryMessage } from './compactionMessage';
 import { MAX_DERIVED_TAIL_MESSAGES, SUMMARY_DISCLAIMER, TAIL_BUDGET_FRACTION } from './constants';
 
 export interface CompressionResult {
@@ -153,24 +152,6 @@ export function compressMessages(
   budget: ContextBudget,
   systemPrompt: string | undefined,
   /**
-   * Summary text to ride the compaction prefix message when compression trims.
-   * The turn path passes null: the thread digest (SummaryService) is never agent context, and a
-   * fold's real summary is a persisted compaction that replay applies before this runs, so the
-   * trimmed span gets an inline fallback digest synthesized from the trimmed messages. Only the
-   * post-Compact estimate path passes text, which also gates the force path.
-   */
-  threadSummary?: string | null,
-  /**
-   * Skip the threshold + minimum-message guards and trim anyway, as long
-   * as a stored summary is available to cover the trimmed span. Used by
-   * the post-compact UI estimate path so the user sees their token count
-   * actually drop after clicking Compact — even on threads that haven't
-   * reached the automatic-compression threshold yet. The runtime path
-   * (runAgentTurn) leaves this `false` so short threads keep their
-   * full fidelity when the trim isn't actually needed.
-   */
-  applySummaryUnconditionally?: boolean,
-  /**
    * Roster + dispatch-mode snapshot to carry into the compaction summary.
    * Roster/mode live in append-only `thread_event` messages
    * that get folded away when old turns are summarized; restating them here
@@ -239,16 +220,7 @@ export function compressMessages(
     );
   }
 
-  const forceSummary =
-    applySummaryUnconditionally === true &&
-    threadSummary != null &&
-    threadSummary.length > 0 &&
-    messages.length >= 2; // need at least one old + one recent to split
-
-  if (
-    !forceSummary &&
-    (estimated <= budget.tokenThreshold || messages.length < budget.minMessagesBeforeCompression)
-  ) {
+  if (estimated <= budget.tokenThreshold || messages.length < budget.minMessagesBeforeCompression) {
     return {
       messages,
       compressed: false,
@@ -345,19 +317,14 @@ export function compressMessages(
       ? buildActiveRequestReminder(messages[latestUserRequestIndex]!)
       : null;
 
-  // Stored-summary routing: a stored summary can't sit in the system prompt
-  // (system is byte-identical and thread-constant), so it is injected here as
-  // the compaction prefix message; with none yet, an inline digest of the
-  // trimmed span is synthesized. Either way the roster + dispatch mode are
-  // carried forward. A summary regeneration busts only the message prefix,
-  // not the system prefix.
+  // The trimmed span becomes one synthesized summary message, with the roster
+  // and dispatch mode carried forward. A persisted fold (the compaction
+  // service) replaces it with a model-written summary that replay applies.
   const carryLine = carryForward && carryForward.trim() ? carryForward.trim() : null;
-  const summaryMessage: TextMessage = threadSummary
-    ? buildCompactionSummaryMessage(threadSummary, carryLine)
-    : {
-        role: 'user',
-        content: buildSummary(oldMessages, budget.maxSummaryChars, carryLine),
-      };
+  const summaryMessage: TextMessage = {
+    role: 'user',
+    content: buildSummary(oldMessages, budget.maxSummaryChars, carryLine),
+  };
 
   // Tool-heavy loops can push the live user request outside the sliding
   // window. Preserve it explicitly so the model does not mistake an older
@@ -380,8 +347,7 @@ export function compressMessages(
       (hasBoundary
         ? `(${recentMessages.length - protectedCount} history + ${protectedCount} current-run, protected) `
         : '') +
-      `(${threadSummary ? 'stored summary' : 'synthesized digest'}` +
-      `${carryLine ? ' + roster carry-forward' : ''} as messages[0], ` +
+      `(synthesized summary${carryLine ? ' + roster carry-forward' : ''} as messages[0], ` +
       `${estimated} est. tokens → ${compressedTokens}, budget: ${budget.tokenThreshold})`
   );
 

@@ -18,6 +18,11 @@ export function truncate(value: unknown, max: number): string {
   return str.length > max ? str.slice(0, max) + '...' : str;
 }
 
+/** `plural(1, 'row')` → `"1 row"`; `plural(2, 'entry', 'entries')` → `"2 entries"`. */
+export function plural(count: number, one: string, many = `${one}s`): string {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
 /** Extract the first character of a name as an uppercase initial, with fallback. */
 export function getInitial(name: string, fallback = '?'): string {
   return (name.trim()[0] ?? fallback).toUpperCase();

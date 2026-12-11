@@ -15,8 +15,6 @@ import { agentService } from '@server/services/AgentService';
 import { resolveAdvertisedAgentToolSets, SKILL_TOOL_ID } from '@server/services/AgentToolResolver';
 import { loadSkillCatalogEntries } from '@server/services/skills/skillCatalog';
 import { resolveThreadRuntimeConfig } from '@server/services/ConfigResolverService';
-import { summaryService } from '@server/services/SummaryService';
-import { labelThreadSummary } from '@server/services/summary/threadSummaryLabel';
 import type { ProviderMessage } from '@server/services/ProviderChatService';
 import { buildReplayPayload } from '@server/services/SocketService/handlers/chatPhases/replayLoader';
 import { composeSystemPrompt } from '@server/services/SystemPromptComposer';
@@ -64,7 +62,6 @@ interface ThreadContextUsage {
     toolCatalogTokens: number;
     /** How many tool schemas that catalog carries. */
     toolCount: number;
-    threadSummaryUsed: boolean;
   };
   budget: {
     contextWindowTokens: number;
@@ -116,17 +113,7 @@ export type ThreadUsageResult =
  */
 export async function estimateThreadUsage(
   threadId: string,
-  agentId: string,
-  options?: {
-    /**
-     * Apply the latest thread summary even when the raw thread is still
-     * under the auto-compression threshold. Used by the UI's post-compact
-     * refresh so the user sees the bar drop after clicking Compact —
-     * otherwise `compressMessages` would early-return with the raw
-     * uncompressed token count and the bar wouldn't move.
-     */
-    applySummaryUnconditionally?: boolean;
-  }
+  agentId: string
 ): Promise<ThreadUsageResult> {
   const thread = await Threads.findById(threadId);
   if (!thread) return { ok: false, reason: 'thread_not_found' };
@@ -202,8 +189,8 @@ export async function estimateThreadUsage(
     threadRuntimeConfig,
     isGroup: participantAgentIds.length > 1,
     dispatchMode: thread.dispatchMode ?? 'mentioned',
-    // A DM / home thread gets its own prompt variant, as on the turn path.
-    isDm: thread.kind === 'dm',
+    // A home thread gets its own prompt variant, as on the turn path.
+    isHomeThread: thread.kind === 'home',
     isHelperThread: Boolean(thread.parentThreadId),
     agentTools: advertisedTools,
     onDemandBuiltinTools,
@@ -242,25 +229,10 @@ export async function estimateThreadUsage(
   // Apply the same compression runAgentTurn applies. Without this, the UI
   // shows raw thread size and reads ~100% on long threads even when the
   // compressed prompt is much smaller.
-  // The turn path never puts the thread digest in context (a fold uses the persisted compaction
-  // replay already applied, or a synthesized digest), so the estimate does not either. Only the
-  // post-Compact estimate, which shows the drop a manual compact brings, reads it.
-  let threadSummaryText: string | null = null;
-  if (options?.applySummaryUnconditionally) {
-    try {
-      const summaryRow = await summaryService.getThreadSummary(threadId, agentId);
-      // A fold is already the first message of the replay this estimate is built from.
-      threadSummaryText = summaryRow?.compaction ? null : labelThreadSummary(summaryRow);
-    } catch {
-      threadSummaryText = null;
-    }
-  }
   const compressionResult = compressMessages(
     providerMessages,
     calibrateBudget(budget, estimateRatio),
     systemPrompt,
-    threadSummaryText,
-    options?.applySummaryUnconditionally,
     undefined,
     true // quiet: read-only estimation mirror — don't log as a live compaction
   );
@@ -318,7 +290,6 @@ export async function estimateThreadUsage(
         systemPromptTokens,
         toolCatalogTokens,
         toolCount: toolRows.length,
-        threadSummaryUsed: threadSummaryText !== null,
       },
       budget: {
         contextWindowTokens: budget.contextWindowTokens,

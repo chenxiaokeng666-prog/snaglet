@@ -75,6 +75,18 @@ const header = (name: string) => screen.getByRole('columnheader', { name });
 const liveWidth = (table: HTMLElement) => table.style.getPropertyValue('--table-resize-width');
 
 describe('TableGrid column resize', () => {
+  it.each([
+    [230.4, 230],
+    [230.5, 231],
+  ])('commits a fractional pointer width of %s as %s whole pixels', (clientX, expected) => {
+    const { onResizeField } = setup();
+    fireEvent.pointerDown(handle('a'), { button: 0, clientX: 200, clientY: 20 });
+    fireEvent.pointerMove(window, { clientX, clientY: 20 });
+    fireEvent.pointerUp(window, { clientX, clientY: 20 });
+    expect(onResizeField).toHaveBeenCalledOnce();
+    expect(onResizeField).toHaveBeenCalledWith(field('a', 0), expected);
+  });
+
   it('follows the pointer past a 4 px threshold, divided by the pane zoom, and commits once on release', () => {
     const { onResizeField, onEditField, onReorderColumns, table } = setup();
     // The pane body renders at 0.8: 80 viewport px are 100 of the table's own px.

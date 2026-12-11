@@ -2,7 +2,7 @@ import { type FC } from 'react';
 import type { VoiceInstallInfo } from '@desktop/utils/api';
 import { Button } from '@desktop/components/controls/Button/Button';
 import { OptionToggle } from '@desktop/components/controls/OptionToggle/OptionToggle';
-import { formatBytes } from '@snaglet/shared/utils';
+import { capitalize, formatBytes } from '@snaglet/shared/utils';
 import styles from './StorageView.module.scss';
 
 /** "en-US" → "American English"; the tag itself when the runtime cannot name it. */
@@ -13,8 +13,6 @@ function languageName(lang: string): string {
     return lang;
   }
 }
-
-const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** What a voice row says inline after an uninstall: the space freed, or why it failed. */
 export interface VoiceRowNote {

@@ -40,6 +40,12 @@ function makeApp() {
 }
 
 async function cleanup(): Promise<void> {
+  // An agent's home thread goes before the agent row it references.
+  await getDb().query(
+    `DELETE FROM public.nodes WHERE id IN
+       (SELECT id FROM public.threads WHERE home_agent_id = ANY($1))`,
+    [[AGENT_A, AGENT_B]]
+  );
   await getDb().query(`DELETE FROM public.members WHERE agent_id = ANY($1)`, [[AGENT_A, AGENT_B]]);
   await getDb().query(`DELETE FROM public.agents WHERE id = ANY($1)`, [[AGENT_A, AGENT_B]]);
 }

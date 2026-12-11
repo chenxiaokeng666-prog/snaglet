@@ -8,7 +8,6 @@ import {
 } from './handlers/chatHandlers';
 import { registerSessionHandlers } from './handlers/sessionHandlers';
 import { initLiveRunStatuses } from './handlers/chatHelpers/agentStatusEvents';
-import { registerThreadCompactHandler } from './handlers/compactHandlers';
 import { registerVoiceHandlers } from './voiceSession';
 import { registerVisionHandlers } from './visionSession';
 import { logger } from '@server/config/logger';
@@ -25,12 +24,11 @@ class SocketService {
     registerAskSyncHandler();
     registerChatAbortHandler();
     registerAgentListHandler();
-    registerThreadCompactHandler();
     registerVoiceHandlers();
     registerVisionHandlers();
 
     logger.info(
-      '[socket] Handlers registered: session:create, session:resume, chat:send, chat:abort, tool:confirm, asks:sync, agents:list, thread:compact, voice:*, vision:*'
+      '[socket] Handlers registered: session:create, session:resume, chat:send, chat:abort, tool:confirm, asks:sync, agents:list, voice:*, vision:*'
     );
   }
 }

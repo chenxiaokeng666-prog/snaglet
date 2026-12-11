@@ -49,17 +49,66 @@ jobs:
         run: pnpm test:package-exports
       - name: Tool registry audit (strict)
         run: pnpm test:tool-registry
+      - name: Build profile, desktop bundle, and co-located Jest test guards
+        run: pnpm test:build-profiles
+
+  # The three test suites run as their own jobs so they finish side by side.
+  unit-tests:
+    name: Server and shared unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.22.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Generate the tool registry
+        run: pnpm --filter @snaglet/server gen:tool-registry
       - name: Server and shared unit tests
         # Two workers that restart when they grow: one process for the whole suite runs out of memory.
         run: pnpm test:unit --maxWorkers=2 --workerIdleMemoryLimit=1500MB
-        timeout-minutes: 15
+
+  integration-tests:
+    name: Managed PostgreSQL integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.22.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Cache managed PostgreSQL runtime
+        uses: actions/cache@v4
+        with:
+          path: ~/.snaglet/cache/postgres-runtime
+          key: snaglet-pg-runtime-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/db/runtime/postgres/version.ts', 'packages/db/runtime/postgres/binaries.ts') }}
+      - name: Build checksum-pinned PostgreSQL runtime
+        run: pnpm pg:runtime:build --strict
+      - name: Generate the tool registry
+        run: pnpm --filter @snaglet/server gen:tool-registry
       - name: Managed PostgreSQL integration tests
         run: pnpm test:integration
-        timeout-minutes: 15
+
+  desktop-ui-tests:
+    name: Desktop UI tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.22.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - name: Desktop UI tests
         run: pnpm test:desktop-ui
-      - name: Build profile, desktop bundle, and co-located Jest test guards
-        run: pnpm test:build-profiles
 
   browser-preview:
     name: Browser preview artifact
@@ -124,10 +173,6 @@ jobs:
           pnpm pg:runtime:verify
           pnpm --filter @snaglet/db exec tsx scripts/verify-fresh-bootstrap.ts
       - run: pnpm exec playwright install chromium
-      - name: Build web and server input
-        run: |
-          pnpm build:web
-          pnpm build:server
       - name: Build packaged desktop preview
         run: pnpm build:desktop-preview
       - name: Verify packaged desktop preview

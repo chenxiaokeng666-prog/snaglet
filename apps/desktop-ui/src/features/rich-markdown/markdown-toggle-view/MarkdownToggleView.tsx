@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type FC, type ReactNode } from 'react';
+import { useCallback, useRef, useState, type FC } from 'react';
 import { MarkdownRenderer } from '@desktop/features/rich-markdown/renderer/MarkdownRenderer';
 import { MarkdownTextToggle } from '@desktop/components/MarkdownTextToggle/MarkdownTextToggle';
 import { useHorizontalWheelScroll } from '@desktop/hooks/useHorizontalWheelScroll';
@@ -9,12 +9,10 @@ import styles from './MarkdownToggleView.module.scss';
 type MarkdownToggleMode = 'rendered' | 'raw';
 
 interface MarkdownToggleViewProps {
-  /** Markdown source. Empty string renders the optional `emptyState`. */
+  /** Markdown source. */
   content: string;
   /** Initial mode. Defaults to `'rendered'`. */
   defaultMode?: MarkdownToggleMode;
-  /** Optional element shown when `content` is empty. */
-  emptyState?: ReactNode;
   /** Optional class for the outer wrapper. */
   className?: string;
   /** Optional class added to the rendered markdown body. */
@@ -39,7 +37,6 @@ interface MarkdownToggleViewProps {
 export const MarkdownToggleView: FC<MarkdownToggleViewProps> = ({
   content,
   defaultMode = 'rendered',
-  emptyState,
   className,
   bodyClassName,
   hideToggle = false,
@@ -65,10 +62,6 @@ export const MarkdownToggleView: FC<MarkdownToggleViewProps> = ({
       });
     }
   }, []);
-
-  if (!content.trim() && emptyState !== undefined) {
-    return <>{emptyState}</>;
-  }
 
   return (
     <div ref={wrapRef} className={`${styles.wrap} ${className ?? ''}`.trim()}>

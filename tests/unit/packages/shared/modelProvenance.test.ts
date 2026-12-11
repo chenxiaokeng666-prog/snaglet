@@ -1,7 +1,7 @@
 /**
  * modelProvenance — parsing the `model_used` stamp a thread summary carries.
  *
- * The stamp is written once by SummaryService and then read by two surfaces
+ * The stamp is written once by the compaction service and then read by two surfaces
  * that are far apart (the summary card, the exported transcript). What matters
  * here is the three shapes those surfaces actually receive from real rows:
  * a provider-qualified stamp, a null stamp (an older row), and a malformed

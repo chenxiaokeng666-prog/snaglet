@@ -165,14 +165,6 @@ class RunModelClass extends Model<RunRow, CreateRunInput, UpdateRunInput> {
     );
   }
 
-  /** Get the most recent run for a given thread. */
-  async getLastByThread(threadId: string): Promise<RunRow | null> {
-    return this.queryOne<RunRow>(
-      `SELECT * FROM runs WHERE thread_id = $1 ORDER BY created_at DESC LIMIT 1`,
-      [threadId]
-    );
-  }
-
   /** All runs for a thread, oldest first. Used by turn replay for per-agent run
    *  windows (the defer-ordering rule). */
   async listByThreadId(threadId: string): Promise<RunRow[]> {

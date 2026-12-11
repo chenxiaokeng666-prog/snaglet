@@ -13,6 +13,7 @@ import {
   type TableHistoryStep,
   type TableHistoryStepKind,
 } from '@snaglet/shared/types';
+import { plural } from '@snaglet/shared/utils';
 import type { HistoryActor, HistoryJournal, HistoryOp, HistoryStepSummary } from './types';
 
 export function newJournal(): HistoryJournal {
@@ -129,10 +130,6 @@ export function toStep(raw: RawStep): TableHistoryStep {
     createdAt: raw.created_at,
     updatedAt: raw.updated_at,
   };
-}
-
-function plural(count: number, one: string, many = `${one}s`): string {
-  return `${count} ${count === 1 ? one : many}`;
 }
 
 /** Labels for the history list; names are the ones current when recorded. */

@@ -24,7 +24,7 @@ export type {
   ThreadMessageSubagentResult,
   ThreadActivityLogRecord,
   ThreadParticipant,
-  DmThreadSummary,
+  HomeThreadSummary,
   MemoryRecord,
   MemoryDetailRecord,
   ThreadSummaryRecord,

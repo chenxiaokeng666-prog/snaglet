@@ -6,12 +6,11 @@ import styles from './SummaryTimeline.module.scss';
 
 function summaryMeta(summary: ThreadSummaryRecord): string {
   const count = summary.messagesInWindow;
-  const unit = summary.compaction ? 'turn' : 'message';
   const model = formatModelUsed(summary.modelUsed);
   return [
     `Version ${summary.version}`,
     summary.isCurrent && 'in use',
-    count > 0 && `${count} ${unit}${count === 1 ? '' : 's'} summarized`,
+    count > 0 && `${count} turn${count === 1 ? '' : 's'} summarized`,
     model && `via ${model}`,
   ]
     .filter(Boolean)

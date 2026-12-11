@@ -5,7 +5,7 @@
  * tool-result condensing and history compression — i.e. the run's own
  * exchanges are what does not fit. The oldest part of the run (span rules in
  * contextWindow/runCompaction) is summarized as task state by the agent's
- * summary model (the same resolution SummaryService uses) and replaced, in the
+ * summary model (the same resolution a fold uses) and replaced, in the
  * run's message array, by one `[Earlier in this run, summarized]` message.
  *
  * Failure never fails the run: no summary model, a failed/slow call or an
@@ -45,7 +45,7 @@ import {
   buildRunSummaryPrompt,
   renderRunSpanForSummary,
 } from '@server/services/summary/runSummaryPrompts';
-import { applySummaryQualityFloor } from '@server/services/summary/summaryQualityFloor';
+import { checkSummaryQuality } from '@server/services/summary/summaryQualityFloor';
 import { resolveUtilityModel } from '@server/services/summary/UtilityModelResolver';
 import { THREAD_EVENT_LINE_PREFIXES } from '@server/services/SocketService/threadEvents';
 import { RELAYED_CLOSE, RELAYED_LEGEND, RELAYED_OPEN } from './replayAssembly';
@@ -256,7 +256,7 @@ export function createRunCompactor(initial: RunCompactorContext): RunCompactor {
         }),
         deadline.signal
       );
-      const verdict = applySummaryQualityFloor(raw, {
+      const verdict = checkSummaryQuality(raw, {
         providerTruncated: truncated,
         // Sectioned notes often end on a path or value, which a
         // terminal-punctuation check would reject.

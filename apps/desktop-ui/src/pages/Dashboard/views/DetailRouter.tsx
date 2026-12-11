@@ -1,7 +1,7 @@
 import { type FC } from 'react';
 import { EmptyState } from '@desktop/components';
 import { AgentView } from './AgentView';
-import { DmView } from './DmView';
+
 import { ThreadPane } from './ThreadPane';
 import { ContainerView } from './ContainerView';
 import { DocView } from './DocView';
@@ -216,25 +216,13 @@ const DetailRouter: FC<DetailRouterProps> = ({ selection, onReplaceSelection, on
 
   // Threads render directly from their id. Other workspace
   // surfaces need the hydrated node cache populated by useDashboardLayout.
-  // A DM thread opened as a thread (bell, chip, navigate_pane) gets the DM pane.
+  // A home thread opened as a thread (bell, chip, navigate_pane) gets the home thread view.
   if (selection.kind === 'thread') {
     return (
       <ThreadPane
         key={selection.thread_id}
         selection={selection}
         onReplaceSelection={onReplaceSelection}
-        onClosePane={onClosePane}
-      />
-    );
-  }
-
-  // A DM conversation: not a workspace node, rendered from its thread id.
-  if (selection.kind === 'dm') {
-    return (
-      <DmView
-        key={selection.thread_id}
-        threadId={selection.thread_id}
-        title={selection.title ?? null}
         onClosePane={onClosePane}
       />
     );

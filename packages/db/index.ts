@@ -66,7 +66,7 @@ export * from './tables/table_references';
 
 // Base Model class
 export { Model } from './Model';
-export type { ModelDefinition, ListOptions, CountOptions, ColumnMap } from './Model';
+export type { ModelDefinition, ListOptions, ColumnMap } from './Model';
 
 // SQL utilities
 export * from './sql-utils';

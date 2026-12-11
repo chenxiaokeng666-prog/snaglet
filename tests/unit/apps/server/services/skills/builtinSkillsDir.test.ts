@@ -42,7 +42,6 @@ describe('shipped built-in skills', () => {
   it('ships the snaglet-* set', () => {
     expect(slugs).toEqual([
       'snaglet-agent-collab',
-      'snaglet-dms',
       'snaglet-group-threads',
       'snaglet-other-threads',
       'snaglet-projects',

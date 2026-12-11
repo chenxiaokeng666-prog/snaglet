@@ -160,7 +160,8 @@ These reach outside Snaglet, so each has its own guardrails. Each tool's `TOOL.m
 
 **Shell** runs commands on your computer.
 
-- Commands get a filtered environment, never server secrets. An agent's commits carry its name.
+- Commands get a filtered environment, never server secrets. An agent's commits use your own git
+  name and email, the same as a commit you make yourself.
 - Every session has a hard time limit. A background run returns at once and posts its result to
   the agent's thread.
 - A git safety rail refuses commands that would throw away others' work or wait for an editor.

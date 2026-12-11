@@ -1,6 +1,5 @@
 /**
- * Model / provider metadata shapes for context-window compression
- * and summary generation defaults.
+ * Model / provider metadata shapes for context-window compression.
  *
  * Resolution chain (see apps/server/src/services/metadataResolver.ts):
  *   agent override → thread override → models.metadata
@@ -19,18 +18,6 @@ export interface ContextCompressionMeta {
   tokenBudgetRatio?: number;
   /** Number of most-recent messages always preserved verbatim (never summarized). */
   tailMessages?: number;
-}
-
-export interface SummaryMeta {
-  /** Provider-level only: which model on this provider runs summarization. */
-  defaultModelId?: string;
-  /** Max words in a generated thread summary. */
-  maxWords?: number;
-  /**
-   * Estimated tokens of new conversation that make the thread digest due (default 20,000). The
-   * digest feeds search, embeddings and the thread list; it is never put in an agent's context.
-   */
-  tokenThreshold?: number;
 }
 
 export interface RerankingMeta {
@@ -86,7 +73,6 @@ export interface ModelEntitlementMeta {
 
 export interface ModelMetadata {
   contextCompression?: ContextCompressionMeta;
-  summary?: SummaryMeta;
   reranking?: RerankingMeta;
   /** Entitlement-probe verdict for the current credential (see ModelEntitlementMeta). */
   entitlement?: ModelEntitlementMeta;
@@ -144,7 +130,6 @@ export interface ProviderDefaultMetadata {
    */
   defaultModelId?: string;
   contextCompression?: ContextCompressionMeta;
-  summary?: SummaryMeta;
   /** See ModelMetadata.safetyMarginPct — provider-level default. */
   safetyMarginPct?: number;
   /** See ModelMetadata.cacheTtl — provider-level default. */

@@ -22,7 +22,7 @@ The new hook is registered **disabled**. While disabled it never runs from a lif
 
 ## What you are writing
 
-`hook.ts` is the single source of truth for a hook's triggers, filter, and behavior. It is bundled with esbuild against a vendored `@snaglet/sdk` (no install step) and executed in a **crash-isolated child process** that is killed at roughly 30 seconds. Hooks are **observers**: fire-and-forget, no return value is consumed.
+`hook.ts` is the single source of truth for a hook's triggers, filter, and behavior. It is bundled with esbuild, which embeds `@snaglet/sdk` in the bundle (no install step) and executed in a **crash-isolated child process** that is killed at roughly 30 seconds. Hooks are **observers**: fire-and-forget, no return value is consumed.
 
 ```ts
 import { defineHook, snaglet } from '@snaglet/sdk';

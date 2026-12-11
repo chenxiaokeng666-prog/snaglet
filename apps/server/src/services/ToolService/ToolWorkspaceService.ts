@@ -161,8 +161,8 @@ async function runCommand(
 }
 
 function scaffoldPackageJson(toolId: string): string {
-  // No `@snaglet/sdk` dependency and no `workspace:*` protocol: the SDK is vendored +
-  // bundled by buildToolBundle (see customTools/), so a folder created OUTSIDE
+  // No `@snaglet/sdk` dependency and no `workspace:*` protocol: buildToolBundle (see
+  // customTools/) embeds the SDK in the bundle from memory, so a folder created OUTSIDE
   // the monorepo installs and builds cleanly. The build itself runs through the
   // server's esbuild — this script is only a convenience for hand builds.
   return JSON.stringify(
@@ -314,7 +314,7 @@ class ToolWorkspaceServiceClass {
 
   /**
    * Build a tool workspace into a self-contained `dist/tool.cjs`. Delegates to
-   * the shared bundler, which vendors `@snaglet/sdk` and runs the server's own
+   * the shared bundler, which embeds `@snaglet/sdk` from memory and runs the server's own
    * esbuild — no `pnpm install`, no registry, works outside the monorepo.
    */
   async build(toolId: string): Promise<BuildResult> {

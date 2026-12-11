@@ -223,16 +223,19 @@ class ThreadParticipantModelClass extends Model<ThreadParticipantRow> {
    * Move the member's read cursor in a thread forward to `at` (default: the
    * database's now(), the clock `messages.created_at` is written with). It
    * never moves back: a stale or out-of-order mark keeps the later cursor.
+   * False when the member is not a participant of the thread.
    */
-  async markRead(threadId: string, memberId: string, at?: Date): Promise<void> {
-    await this.query(
+  async markRead(threadId: string, memberId: string, at?: Date): Promise<boolean> {
+    const rows = await this.query<{ id: string }>(
       `UPDATE public.thread_participants
           SET last_read_at = GREATEST(
                 COALESCE(last_read_at, '-infinity'::timestamptz),
                 COALESCE($3::timestamptz, now()))
-        WHERE thread_id = $1 AND member_id = $2`,
+        WHERE thread_id = $1 AND member_id = $2
+        RETURNING id`,
       [threadId, memberId, at ?? null]
     );
+    return rows.length > 0;
   }
 
   /** Update per-participant overrides for this agent in this thread. */
@@ -357,35 +360,6 @@ class ThreadParticipantModelClass extends Model<ThreadParticipantRow> {
         JSON.stringify(fallbackAllowList),
         JSON.stringify(fallbackDenyList),
       ]
-    );
-  }
-
-  /**
-   * Atomically append text to one agent's thread-specific system-prompt
-   * addendum. The concat happens in-SQL to avoid a read-then-write race;
-   * when the existing addendum is NULL the appended text becomes the whole
-   * value (no leading separator). Returns null when the agent is not in
-   * the thread.
-   */
-  async appendSystemPromptAddendum(
-    threadId: string,
-    agentId: string,
-    text: string
-  ): Promise<ThreadParticipantRow | null> {
-    return this.queryOne<ThreadParticipantRow>(
-      `UPDATE public.thread_participants tp
-          SET system_prompt_addendum =
-                CASE
-                  WHEN tp.system_prompt_addendum IS NULL OR tp.system_prompt_addendum = ''
-                    THEN $3
-                  ELSE tp.system_prompt_addendum || $3
-                END,
-              updated_at = NOW()
-         FROM public.members m
-        WHERE m.id = tp.member_id
-          AND tp.thread_id = $1 AND m.agent_id = $2
-        RETURNING tp.*, m.kind, m.agent_id, m.user_id::text AS user_id`,
-      [threadId, agentId, text]
     );
   }
 

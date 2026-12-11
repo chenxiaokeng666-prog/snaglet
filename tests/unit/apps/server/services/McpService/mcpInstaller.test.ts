@@ -546,14 +546,19 @@ describe('McpInstaller — the pane and the folder', () => {
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
+    let started: () => void = () => undefined;
+    const npmStarted = new Promise<void>((resolve) => {
+      started = resolve;
+    });
     const slow = makeInstaller({
       runNpm: async (...args) => {
+        started();
         await gate;
         return fakeNpm(...args);
       },
     });
     const installing = slow.launchFor(config(), { install: true });
-    await new Promise((resolve) => setImmediate(resolve));
+    await npmStarted;
     expect(await slow.describe(config())).toMatchObject({ state: 'installing' });
     release();
     await installing;

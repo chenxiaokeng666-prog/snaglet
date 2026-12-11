@@ -448,15 +448,6 @@ class LinkModelClass extends Model<LinkRow, CreateLinkInput, UpdateLinkInput> {
       return targetType !== undefined && isValidLinkTriple(sourceType, relation, targetType);
     });
   }
-
-  /** Remove all links touching a node (as source or target). */
-  async removeAllForId(id: string): Promise<number> {
-    const result = await this.pool.query(
-      `DELETE FROM ${this.qualifiedTable} WHERE source_id = $1 OR target_id = $1`,
-      [id]
-    );
-    return result.rowCount ?? 0;
-  }
 }
 
 export const Links = new LinkModelClass();

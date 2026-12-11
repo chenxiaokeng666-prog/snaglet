@@ -336,30 +336,6 @@ class MessageModelClass extends Model<MessageRow, MessageInsert, MessageUpdate> 
   }
 
   /**
-   * Append-only perception slice: messages from a
-   * start offset forward, ascending — the offset message itself included.
-   * Returns [] when the offset message no longer exists in this thread;
-   * callers treat that as "no offset" and re-anchor.
-   */
-  async listByThreadFromMessage(
-    threadId: string,
-    fromMessageId: string,
-    limit: number
-  ): Promise<MessageRow[]> {
-    return this.query<MessageRow>(
-      `${this.messageSelect}
-        WHERE m.thread_id = $1
-          AND (m.created_at, m.id) >= (
-            SELECT m2.created_at, m2.id FROM ${this.qualifiedTable} m2
-             WHERE m2.id = $2 AND m2.thread_id = $1
-          )
-        ORDER BY m.created_at ASC, m.id ASC
-        LIMIT $3`,
-      [threadId, fromMessageId, limit]
-    );
-  }
-
-  /**
    * Load the most recent N messages for a thread (ordered oldest-first).
    * Use this instead of listByThreadId when full history is not needed.
    */
@@ -781,18 +757,6 @@ class MessageModelClass extends Model<MessageRow, MessageInsert, MessageUpdate> 
     return this.queryOne<MessageRow>(`${this.messageSelect} WHERE m.id = $1`, [id]);
   }
 
-  /**
-   * Override base Model.list so the custom projection is used.
-   */
-  override async list(opts?: { limit?: number; offset?: number }): Promise<MessageRow[]> {
-    const limit = opts?.limit ?? 100;
-    const offset = opts?.offset ?? 0;
-    return this.query<MessageRow>(
-      `${this.messageSelect} ORDER BY m.created_at DESC LIMIT $1 OFFSET $2`,
-      [limit, offset]
-    );
-  }
-
   async create(input: MessageInsert): Promise<MessageRow> {
     // Role is required and must agree with authorship. The DB CHECK
     // `messages_role_matches_author` will also reject mismatches, but we
@@ -824,17 +788,6 @@ class MessageModelClass extends Model<MessageRow, MessageInsert, MessageUpdate> 
   async update(id: string, input: MessageUpdate): Promise<MessageRow | null> {
     const folded = this.foldMetadata(input as unknown as Record<string, unknown>);
     return super.update(id, folded as unknown as MessageUpdate);
-  }
-
-  /**
-   * List messages on a thread in chronological order.
-   * Ordering uses public.messages.created_at.
-   */
-  async listByThread(threadId: string): Promise<MessageRow[]> {
-    return this.query<MessageRow>(
-      `${this.messageSelect} WHERE m.thread_id = $1 ORDER BY m.created_at ASC`,
-      [threadId]
-    );
   }
 
   /**

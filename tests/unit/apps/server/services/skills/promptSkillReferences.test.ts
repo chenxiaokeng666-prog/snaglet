@@ -34,12 +34,10 @@ for (const dir of [BLOCKS, COMPOSER]) {
 
 describe('skills the prompt references', () => {
   it('finds the references (guards the scan itself)', () => {
-    // The helper's hidden list names the hub and its three leaves; the
-    // unread-DM line points straight at snaglet-dms.
+    // The helper's hidden list names the hub and its two leaves.
     expect([...referenced].sort()).toEqual(
       expect.arrayContaining([
         'snaglet-agent-collab',
-        'snaglet-dms',
         'snaglet-group-threads',
         'snaglet-other-threads',
       ])
@@ -91,12 +89,7 @@ describe('every shipped built-in skill', () => {
   );
 
   it('keeps the collaboration skills as single files', () => {
-    for (const slug of [
-      'snaglet-agent-collab',
-      'snaglet-group-threads',
-      'snaglet-other-threads',
-      'snaglet-dms',
-    ]) {
+    for (const slug of ['snaglet-agent-collab', 'snaglet-group-threads', 'snaglet-other-threads']) {
       expect(readdirSync(path.join(BUILTIN, slug))).toEqual(['SKILL.md']);
     }
   });

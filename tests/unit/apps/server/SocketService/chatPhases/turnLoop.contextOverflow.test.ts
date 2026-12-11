@@ -19,7 +19,7 @@ const persistRunErrorMock = jest.fn();
 const summarizeFoldedHistoryMock = jest.fn();
 const saveCompactionMock = jest.fn();
 const haltOnSummaryFailureMock = jest.fn();
-const scheduleMemoryExtractionMock = jest.fn();
+const extractMemoriesMock = jest.fn(async () => ({ saved: 0, proposed: 0, dropped: 0 }));
 
 jest.mock('@server/services/WebSocketService', () => ({
   wsService: {
@@ -162,8 +162,8 @@ jest.mock('@server/services/summary/historyCompactionSummary', () => ({
   summarizeFoldedHistory: (...a: unknown[]) => summarizeFoldedHistoryMock(...a),
 }));
 
-jest.mock('@server/services/summary/compactionRecord', () => ({
-  ...jest.requireActual('@server/services/summary/compactionRecord'),
+jest.mock('@server/services/compaction/compactionRecord', () => ({
+  ...jest.requireActual('@server/services/compaction/compactionRecord'),
   saveCompaction: (...a: unknown[]) => saveCompactionMock(...a),
 }));
 
@@ -172,9 +172,8 @@ jest.mock('@server/services/summary/summaryHalt', () => ({
   haltOnSummaryFailure: (...a: unknown[]) => haltOnSummaryFailureMock(...a),
 }));
 
-jest.mock('@server/services/summary/scheduleCompactionMemoryExtraction', () => ({
-  scheduleHistoryCompactionMemoryExtraction: (...a: unknown[]) =>
-    scheduleMemoryExtractionMock(...a),
+jest.mock('@server/services/summary/memoryExtraction', () => ({
+  extractMemoriesFromCompaction: (...a: unknown[]) => extractMemoriesMock(...(a as [])),
 }));
 
 import type { ContextBudget } from '@server/services/ContextWindowService';
@@ -386,7 +385,7 @@ beforeEach(() => {
   });
   saveCompactionMock.mockReset().mockResolvedValue(undefined);
   haltOnSummaryFailureMock.mockReset().mockResolvedValue(null);
-  scheduleMemoryExtractionMock.mockReset();
+  extractMemoriesMock.mockClear();
 });
 
 describe('turnLoop — a provider rejects the prompt as too long', () => {
@@ -397,7 +396,7 @@ describe('turnLoop — a provider rejects the prompt as too long', () => {
 
     expect(summarizeFoldedHistoryMock).toHaveBeenCalledTimes(1);
     expect(saveCompactionMock).toHaveBeenCalledTimes(1);
-    expect(scheduleMemoryExtractionMock).toHaveBeenCalledTimes(1);
+    expect(extractMemoriesMock).toHaveBeenCalledTimes(1);
     expect(streamModelCallMock).toHaveBeenCalledTimes(2);
 
     // The retry carries the summary in place of the folded history, and still ends on the

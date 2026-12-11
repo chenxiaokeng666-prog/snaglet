@@ -21,6 +21,8 @@ import { validateAgentCursorFields } from './agentCursorValidation';
 import { z } from 'zod';
 import { validateBody } from '@server/middleware/validation';
 import { SkillAssignmentService } from '@server/services/skills/SkillAssignmentService';
+import { Threads } from '@snaglet/db/tables/threads';
+import { localUserId } from '@server/services/localUser';
 
 /**
  * Resolve the provider for an agent from its credential. The credential row is
@@ -80,6 +82,19 @@ router.get(
   asyncHandler(async (_req, res) => {
     const { activeWorkRegistry } = await import('@server/services/ActiveWorkRegistry');
     sendOk(res, { items: activeWorkRegistry.snapshot() });
+  })
+);
+
+// The agent's home thread with the local user's unread count. Every agent
+// that can have one has one; 404 when the agent is missing or has none.
+router.get(
+  '/:id/home-thread',
+  asyncHandler(async (req, res) => {
+    const thread = await Threads.findHomeSummary(req.params.id, await localUserId());
+    if (!thread) {
+      throw new AppError('Home thread not found', ErrorCode.NOT_FOUND, HTTP_STATUS.NOT_FOUND);
+    }
+    sendOk(res, { thread });
   })
 );
 
@@ -181,13 +196,6 @@ router.patch(
     if (body.trustedToolCalls !== undefined && typeof body.trustedToolCalls !== 'boolean') {
       throw new AppError(
         'trustedToolCalls must be a boolean',
-        ErrorCode.VALIDATION_ERROR,
-        HTTP_STATUS.BAD_REQUEST
-      );
-    }
-    if (body.dmEnabled !== undefined && typeof body.dmEnabled !== 'boolean') {
-      throw new AppError(
-        'dmEnabled must be a boolean',
         ErrorCode.VALIDATION_ERROR,
         HTTP_STATUS.BAD_REQUEST
       );

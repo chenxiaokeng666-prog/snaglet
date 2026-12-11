@@ -1,16 +1,16 @@
 /**
- * The home thread (the user's DM with one agent) against the real database:
- * DELETE /api/threads/:id, the thread tool's delete, archiving it and moving
- * it into a project are all refused and leave it whole, while
- * DELETE /api/agents/:id still deletes the agent's DMs, the home thread
- * included, and this pins what that removes.
+ * An agent's home thread against the real database: DELETE
+ * /api/threads/:id, the thread tool's delete, archiving it and moving it
+ * into a project are all refused and leave it whole, while
+ * DELETE /api/agents/:id deletes it with the agent, and this pins what that
+ * removes.
  *
  * The fixture hangs everything that can belong to a conversation off the
  * thread (see buildHomeThread) and writes a sentinel word through its text.
  * After the delete, every column of every table that can hold text is
  * searched for the thread's ids and for the sentinel, and each hit is named
  * by table and column. What stays is pinned: another thread's tool log of a
- * DM the agent sent or read from there, the helper agents (archived), and an
+ * home thread the agent quoted from there, the helper agents (archived), and an
  * image uploaded in the thread. The memories formed in it go with it (their
  * source FK cascades); whether they should be archived or kept instead is
  * not decided. Only socket fan-out and the dispatch wave are stubbed. */
@@ -55,13 +55,12 @@ import { Users } from '@snaglet/db/tables/users';
 import { WORKSPACE_EVENT_CHANNEL } from '@snaglet/shared/types/workspace-events';
 import agentsRouter from '@server/domains/agents/agents.routes';
 import imagesRouter from '@server/domains/images/images.routes';
-import { registerDmRoutes } from '@server/domains/threads/handlers/dmHandlers';
 import { registerThreadCrudRoutes } from '@server/domains/threads/handlers/threadCrud';
 import { errorHandler } from '@server/middleware';
+import { agentService } from '@server/services/AgentService';
 import { archiveItem } from '@server/services/ArchiveService';
 import { automationService } from '@server/services/automations/AutomationService';
 import threadDelete from '@server/services/ToolService/handlers/threads/threadDelete';
-import { DmService } from '@server/services/dm/DmService';
 import { pendingAgentMessages } from '@server/services/PendingAgentMessageService';
 import { settingsService } from '@server/services/settings';
 import { agentSettings } from '@server/services/settings/categories/agent';
@@ -77,8 +76,6 @@ const PNG_DATA_URL =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 
 const threadsRouter = Router();
-// Same order as threads.routes.ts: the DM routes before the `/:id` routes.
-registerDmRoutes(threadsRouter);
 registerThreadCrudRoutes(threadsRouter);
 const app = express()
   .use(express.json())
@@ -114,7 +111,7 @@ interface HomeThread {
   ids: string[];
   /** A word written all through the conversation (messages, summaries, memories, logs). */
   sentinel: string;
-  /** The DM the agent sent from another thread (logged in that thread's tool log). */
+  /** The agent's message the other thread's tool log quotes. */
   sentMessageId: string;
   notificationIds: string[];
   /** The live and the retired helper agent: kept, archived, after the delete. */
@@ -135,16 +132,24 @@ async function buildHomeThread(tag: string): Promise<HomeThread> {
   /** A fixture id, unique within this thread: `<kind>-<tag><serial>-aaaaaaaaa`. */
   const id = (kind: string) => `${kind}-${tag}${String(++serial).padStart(12, '0')}-aaaaaaaaa`;
   const sentinel = `zqx${tag}sentinelzqx`;
-  const opened = await request(app).post('/api/threads/dm').send({ agentId: AGENT }).expect(200);
+  const opened = await request(app).get(`/api/agents/${AGENT}/home-thread`).expect(200);
   const threadId: string = opened.body.data.thread.id;
   const ids: string[] = [threadId];
 
-  // Messages from both sides; the agent's DM also raises a tray notification.
-  const sent = await DmService.send({
-    from: { kind: 'agent', agentId: AGENT },
-    to: { kind: 'user', userId },
+  // Messages from both sides; the agent's message also raised a tray notification.
+  const sent = { messageId: id('message') };
+  await Messages.create({
+    id: sent.messageId,
+    threadId,
+    role: 'assistant',
+    agentId: AGENT,
     content: `The ${sentinel} numbers are in.`,
   });
+  await sql(
+    `INSERT INTO public.notifications (id, type, title, body, thread_id, agent_id)
+     VALUES ($1, 'thread_activity', 'Test Agent A wrote', $2, $3, $4)`,
+    [id('notif'), `The ${sentinel} numbers are in.`, threadId, AGENT]
+  );
   ids.push(sent.messageId);
   const userMessage = id('message');
   await Messages.create({
@@ -430,12 +435,12 @@ async function buildHomeThread(tag: string): Promise<HomeThread> {
     threadId,
   ]);
   ids.push(runNotification, askNotification, hookRun, session);
-  const [dmNotification] = await sql<{ id: string }>(
+  const [agentNotification] = await sql<{ id: string }>(
     `SELECT id FROM public.notifications WHERE thread_id = $1 AND type = 'thread_activity'`,
     [threadId]
   );
-  expect(dmNotification).toBeDefined();
-  ids.push(dmNotification!.id);
+  expect(agentNotification).toBeDefined();
+  ids.push(agentNotification!.id);
 
   // A message the agent has not read yet, queued in memory.
   pendingAgentMessages.enqueue({
@@ -447,9 +452,9 @@ async function buildHomeThread(tag: string): Promise<HomeThread> {
     reason: 'thread-message',
   });
 
-  // The agent working in another thread: from there it sent the user a DM
-  // (thread op dm_send) and read the home thread (op dm_read). That run's
-  // tool log holds the text; it is the other thread's history.
+  // The agent working in another thread quoted its home thread there (thread
+  // op send) and read that thread back. That run's tool log holds the text;
+  // it is the other thread's history.
   const otherThread = id('thread');
   await Threads.create({ id: otherThread, title: `Planning ${tag}` });
   const otherRun = id('run');
@@ -468,18 +473,16 @@ async function buildHomeThread(tag: string): Promise<HomeThread> {
     [
       AGENT,
       otherRun,
-      JSON.stringify({ op: 'dm_send', to: 'user', content: `The ${sentinel} numbers are in.` }),
+      JSON.stringify({ op: 'send', content: `From ${threadId}: the ${sentinel} numbers are in.` }),
       JSON.stringify({ success: true, message_id: sent.messageId, thread_id: threadId }),
-      JSON.stringify({ op: 'dm_read', id: threadId }),
+      JSON.stringify({ op: 'read', limit: 5 }),
       JSON.stringify({
-        messages: [
-          { text: `[DM from Test User (the user)]: Thanks, send me the ${sentinel} summary.` },
-        ],
+        messages: [{ text: `Test User: Thanks, send me the ${sentinel} summary.` }],
       }),
     ]
   );
 
-  const notificationIds = [runNotification, askNotification, dmNotification!.id];
+  const notificationIds = [runNotification, askNotification, agentNotification!.id];
   return {
     threadId,
     ids,
@@ -494,7 +497,7 @@ async function buildHomeThread(tag: string): Promise<HomeThread> {
 
 /**
  * What stays of the home thread after its delete: the other thread's tool log
- * of the dm_send and dm_read, which is that thread's history.
+ * of the send that quoted it and the read, which is that thread's history.
  */
 function keptInOtherThread(home: HomeThread): string[] {
   return [
@@ -562,12 +565,12 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   // A test that failed partway must not hand its home thread to the next one.
-  await sql(
-    `DELETE FROM public.nodes WHERE id IN (SELECT id FROM public.threads WHERE kind = 'dm')`
-  );
-  if (!(await Agents.findById(AGENT))) await Agents.create({ id: AGENT, name: 'Test Agent A' });
-  if (!(await Agents.findById(OTHER_AGENT))) {
-    await Agents.create({ id: OTHER_AGENT, name: 'Test Agent B' });
+  for (const [agentId, name] of [
+    [AGENT, 'Test Agent A'],
+    [OTHER_AGENT, 'Test Agent B'],
+  ] as const) {
+    if (await Agents.findById(agentId)) await agentService.purge(agentId);
+    await agentService.create({ name } as Parameters<typeof agentService.create>[0]);
   }
   broadcastToChannel.mockClear();
 });
@@ -592,7 +595,7 @@ describe('the home thread cannot be deleted', () => {
   });
 
   it("refuses the thread tool's delete with the same message", async () => {
-    const opened = await request(app).post('/api/threads/dm').send({ agentId: AGENT }).expect(200);
+    const opened = await request(app).get(`/api/agents/${AGENT}/home-thread`).expect(200);
     const threadId: string = opened.body.data.thread.id;
 
     await expect(threadDelete({ thread_id: threadId, confirm: true })).rejects.toThrow(
@@ -602,7 +605,7 @@ describe('the home thread cannot be deleted', () => {
   });
 
   it('refuses archiving it, so it never expires into a delete', async () => {
-    const opened = await request(app).post('/api/threads/dm').send({ agentId: AGENT }).expect(200);
+    const opened = await request(app).get(`/api/agents/${AGENT}/home-thread`).expect(200);
     const threadId: string = opened.body.data.thread.id;
 
     await expect(archiveItem(threadId)).rejects.toMatchObject({
@@ -615,7 +618,7 @@ describe('the home thread cannot be deleted', () => {
   });
 
   it('refuses moving it into a project, whose delete would take it along', async () => {
-    const opened = await request(app).post('/api/threads/dm').send({ agentId: AGENT }).expect(200);
+    const opened = await request(app).get(`/api/agents/${AGENT}/home-thread`).expect(200);
     const threadId: string = opened.body.data.thread.id;
     const project = await Containers.create({ name: 'Test project', category: 'project' });
 
@@ -650,13 +653,10 @@ describe('deleting the agent of a home thread', () => {
   });
 });
 
-describe('deleting an agent-to-agent DM', () => {
+describe('deleting an ordinary thread', () => {
   it('keeps a hook run that is still going and refreshes the hook history views', async () => {
-    const { threadId } = await DmService.send({
-      from: { kind: 'agent', agentId: AGENT },
-      to: { kind: 'agent', agentId: OTHER_AGENT },
-      content: 'hello from test-agent-a',
-    });
+    const threadId = 'thread-1111111111111-hookdelete';
+    await Threads.create({ id: threadId, title: 'Hook runs' });
     await sql(
       `INSERT INTO public.hook_runs (id, hook_name, source, event_name, status, thread_id, stdout)
        VALUES ('hookrun-1111111111111-aaaaaaaaa', 'test-hook', 'event', 'message:create',

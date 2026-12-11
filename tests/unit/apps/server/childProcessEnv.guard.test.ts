@@ -96,11 +96,6 @@ const REVIEWED: Reviewed[] = [
     `pmset, ioreg: ${SYSTEM_TOOL}`
   ),
   ...review(
-    'services/ToolService/lib/gitUserEmail.ts',
-    ["'git'"],
-    '`git config user.email` only reads config; no hooks, fsmonitor or helpers run'
-  ),
-  ...review(
     'services/ProviderChatService/appleChat/appleChatResolver.ts',
     ["'swiftc'", "'bash'"],
     SNAGLET_HELPER_BUILD

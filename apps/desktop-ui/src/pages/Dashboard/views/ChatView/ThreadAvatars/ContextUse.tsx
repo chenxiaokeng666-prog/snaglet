@@ -60,7 +60,8 @@ export const ContextUse: FC<ContextUseProps> = ({ threadId, agentId, usage, comp
     setError(null);
     setRequesting(true);
     try {
-      await threadsApi.compactAgent(threadId, agentId);
+      const result = await threadsApi.compactAgent(threadId, agentId);
+      if (!result.folded) setError('Nothing to fold yet.');
     } catch (err) {
       setError(getErrorMessage(err, 'Compaction failed'));
     } finally {

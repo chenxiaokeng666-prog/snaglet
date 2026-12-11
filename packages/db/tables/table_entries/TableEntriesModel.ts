@@ -1,5 +1,5 @@
 import { transaction, type DbQueryable } from '@snaglet/db/db';
-import { quoteIdentifier } from '@snaglet/db/sql-utils';
+import { likeLiteral, quoteIdentifier } from '@snaglet/db/sql-utils';
 import {
   ErrorCode,
   TABLE_CATALOG_ID_PATTERN,
@@ -73,13 +73,7 @@ import {
   type EntrySchema,
 } from './entrySchema';
 import { readEntryNames } from './entryNames';
-import {
-  filteredRank,
-  likeLiteral,
-  parseEntryFilter,
-  readFilteredPage,
-  withWhere,
-} from './entryFilter';
+import { filteredRank, parseEntryFilter, readFilteredPage, withWhere } from './entryFilter';
 import { entrySortOrder, parseEntrySort } from './entrySort';
 import { parseEntryWhere } from './entryWhere';
 import {

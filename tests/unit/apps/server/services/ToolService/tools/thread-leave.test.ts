@@ -1,6 +1,6 @@
 /**
  * thread op `leave`: the calling agent takes itself out of a thread through
- * the same removal as the app's Remove button, and is refused in a DM, a
+ * the same removal as the app's Remove button, and is refused in a home thread, a
  * subagent's thread, a thread it is not in, and a thread where it is the only
  * agent.
  */
@@ -90,9 +90,9 @@ describe('thread op leave', () => {
     expect(mockRemoveAgentParticipant).not.toHaveBeenCalled();
   });
 
-  it('refuses a DM thread', async () => {
-    mockThreadFindById.mockResolvedValue({ ...THREAD, kind: 'dm' });
-    await expect(threadLeave({}, {}, HERE)).rejects.toThrow(/direct-message thread/);
+  it('refuses a home thread', async () => {
+    mockThreadFindById.mockResolvedValue({ ...THREAD, kind: 'home' });
+    await expect(threadLeave({}, {}, HERE)).rejects.toThrow(/home thread/);
     expect(mockListByThread).not.toHaveBeenCalled();
     expect(mockRemoveAgentParticipant).not.toHaveBeenCalled();
   });

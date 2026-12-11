@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 /**
- * Which threads currently have a chat pane mounted (ChatView / DmView). An ask
+ * Which threads currently have a chat pane mounted (ChatView / HomeThreadView). An ask
  * for one of these is already answerable in that pane's composer, so the
  * agent-popup stack only shows asks for threads that are NOT in this set.
  * Counted, because the same thread can be open in two panes.

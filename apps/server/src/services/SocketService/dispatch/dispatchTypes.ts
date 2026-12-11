@@ -96,8 +96,8 @@ export interface InternalDispatchDeps {
   // — Thread runtime config —
   thread: {
     dispatchMode?: 'all' | 'mentioned' | null;
-    /** 'dm' for a DM / home thread: no routing, no group framing. */
-    kind?: 'chat' | 'dm';
+    /** 'home' for a home thread: no routing, no group framing. */
+    kind?: 'chat' | 'home';
     /** Set for a subagent helper's own thread. */
     parentThreadId?: string | null;
     maxAgentDispatches?: number | null;

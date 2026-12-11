@@ -266,19 +266,6 @@ class MemoryModelClass extends Model<MemoryRow, CreateMemoryInput, UpdateMemoryI
   }
 
   /**
-   * Override base Model.list so the custom projection is used.
-   */
-  override async list(opts?: { limit?: number; offset?: number }): Promise<MemoryRow[]> {
-    const limit = opts?.limit ?? 100;
-    const offset = opts?.offset ?? 0;
-    const raws = await this.rawQuery<MemoryRawRow>(
-      `${this.memorySelect} ORDER BY m.created_at DESC LIMIT $1 OFFSET $2`,
-      [limit, offset]
-    );
-    return raws.map(mapRow);
-  }
-
-  /**
    * The calling agent's memories (agent-only by design: this backs the
    * memories HTTP panel, which is an agent-scoped admin view; it does not
    * (yet) surface member-owned memories). Owner-scoped Model methods used by

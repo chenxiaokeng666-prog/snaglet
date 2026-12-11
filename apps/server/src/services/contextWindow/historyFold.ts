@@ -10,7 +10,7 @@
 
 import type { ProviderMessage } from '@server/services/ProviderChatService';
 import type { ReplayUnitSpan } from '@server/services/SocketService/handlers/chatPhases/replayAssembly';
-import type { CompactionRecord } from '@server/services/summary/compactionRecord';
+import type { CompactionRecord } from '@server/services/compaction/compactionRecord';
 
 /** What a run knows about the replayed history it is sending. */
 export interface HistoryFoldState {

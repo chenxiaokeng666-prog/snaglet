@@ -106,3 +106,11 @@ export function recencyScore(createdAt: string, windowDays = 120): number {
 export function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
+
+/**
+ * Escape a string for safe use inside a Markdown `[label](href)` link label:
+ * collapses CR/LF runs into a single space, then escapes `[`, `]`, and `\`.
+ */
+export function escapeMarkdownLinkLabel(label: string): string {
+  return label.replace(/[\r\n]+/g, ' ').replace(/[[\]\\]/g, '\\$&');
+}

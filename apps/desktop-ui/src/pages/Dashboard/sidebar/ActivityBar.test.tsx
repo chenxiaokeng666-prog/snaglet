@@ -92,12 +92,3 @@ describe('ActivityBar automations tab', () => {
     expect(screen.getByRole('tab', { name: 'Skills' }).querySelector('[data-spinning]')).toBeNull();
   });
 });
-
-describe('ActivityBar — no DMs view', () => {
-  it('has no DMs item: DMs live in each agent’s settings', () => {
-    render(<ActivityBar active="library" onSelect={vi.fn()} />);
-    expect(screen.queryByRole('tab', { name: 'DMs' })).toBeNull();
-    const labels = screen.getAllByRole('tab').map((tab) => tab.getAttribute('aria-label'));
-    expect(labels.some((label) => /\bDMs?\b/.test(label ?? ''))).toBe(false);
-  });
-});

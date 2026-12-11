@@ -65,11 +65,6 @@ class McpServerModelClass extends Model<McpServerRow> {
     return this.query<McpServerRow>(`SELECT * FROM mcp_servers ORDER BY name`);
   }
 
-  /** Servers the operator has installed/connectable (the global layer). */
-  async listEnabled(): Promise<McpServerRow[]> {
-    return this.query<McpServerRow>(`SELECT * FROM mcp_servers WHERE enabled = TRUE ORDER BY name`);
-  }
-
   /** Find a single server by id. */
   async findServer(id: string): Promise<McpServerRow | null> {
     return this.findById(id);

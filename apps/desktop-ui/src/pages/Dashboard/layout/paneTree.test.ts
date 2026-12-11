@@ -14,6 +14,24 @@ import {
 import type { DetailSelection } from '../selection/types';
 
 describe('paneTree', () => {
+  it.each([
+    [Number.NaN, 50],
+    [Number.POSITIVE_INFINITY, 50],
+    [Number.NEGATIVE_INFINITY, 50],
+    [0, 15],
+    [0.15, 15],
+    [0.85, 85],
+    [1, 85],
+  ])('uses a new-pane ratio of %s as %s percent', (newPaneRatio, expected) => {
+    const root = createLeaf(null);
+    const next = splitLeaf(root, root.id, 'right', { kind: 'providers' }, { newPaneRatio });
+    expect(next.kind).toBe('split');
+    if (next.kind !== 'split') throw new Error('Expected split');
+    expect(next.ratios).toHaveLength(2);
+    expect(next.ratios[0]).toBeCloseTo(100 - expected);
+    expect(next.ratios[1]).toBeCloseTo(expected);
+  });
+
   it('returns the inserted leaf id for a successful split', () => {
     const root = createLeaf({ kind: 'thread', thread_id: 'thread-1' });
 

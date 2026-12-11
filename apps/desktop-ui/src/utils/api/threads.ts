@@ -10,7 +10,6 @@ import {
   type UpdateThreadNotificationSettingsRequest,
 } from '@snaglet/shared/types';
 import type {
-  DmThreadSummary,
   ThreadSummary,
   ThreadSummaryRecord,
   ThreadWorkingDirectory,
@@ -63,7 +62,7 @@ function normalizeThreadSummary(raw: unknown): ThreadSummary {
   const parsedDispatch = parseThreadDispatchMode(thread);
   const dispatchMode: ThreadSummary['dispatchMode'] =
     parsedDispatch.status === 'supported' ? parsedDispatch.mode : undefined;
-  const kind = thread.kind === 'dm' || thread.kind === 'chat' ? thread.kind : undefined;
+  const kind = thread.kind === 'home' || thread.kind === 'chat' ? thread.kind : undefined;
   return {
     ...(kind ? { kind } : {}),
     id: String(thread.id ?? ''),
@@ -800,27 +799,9 @@ export const threadsApi = {
       method: 'DELETE',
     });
   },
-  /**
-   * DM conversations of the local user, or of `agentId` when given, newest
-   * activity first. DM threads never appear in the ordinary thread lists.
-   */
-  listDms: (agentId?: string) =>
-    fetchData<{ threads: DmThreadSummary[] }>(
-      getApiUrl(agentId ? `/threads/dm?agentId=${encodeURIComponent(agentId)}` : '/threads/dm')
-    ).then((data) => data.threads),
-  /**
-   * Find or create the local user's DM thread with `agentId`. Sending in it is
-   * the normal chat send, so the agent wakes to answer. Rejects when the agent
-   * is unknown (404) or has DMs turned off (409).
-   */
-  openDm: (agentId: string) =>
-    fetchData<{ thread: { id: string; title: string } }>(getApiUrl('/threads/dm'), {
-      method: 'POST',
-      body: JSON.stringify({ agentId }),
-    }).then((data) => ({ id: data.thread.id, title: data.thread.title })),
-  /** Mark a DM thread read for the local user, up to now. */
-  markDmRead: (threadId: string) =>
-    fetchData<null>(getApiUrl(`/threads/${threadId}/dm-read`), { method: 'POST' }),
+  /** Mark a thread read for the local user, up to now. */
+  markRead: (threadId: string) =>
+    fetchData<null>(getApiUrl(`/threads/${threadId}/read`), { method: 'POST' }),
   delete: (threadId: string, opts?: { deleteMemories?: boolean }) => {
     const searchParams = new URLSearchParams();
     if (opts?.deleteMemories) searchParams.set('deleteMemories', 'true');
@@ -846,7 +827,7 @@ export const threadsApi = {
     }>(getApiUrl(`/threads/${threadId}/clear${params ? `?${params}` : ''}`), { method: 'POST' });
   },
   /**
-   * Fork a home thread / user↔agent DM into a real workspace thread: copies
+   * Fork a home thread into a workspace thread: copies
    * the whole history verbatim into a new `kind: 'chat'` thread (optionally
    * scoped to `projectId`, null = flat). The source thread is left untouched.
    * Returns the created workspace thread.
@@ -859,36 +840,23 @@ export const threadsApi = {
       method: 'POST',
       body: JSON.stringify({ title: input.title, projectId: input.projectId ?? null }),
     }).then((data) => normalizeThreadSummary(data)),
-  getContextUsage: (
-    threadId: string,
-    agentId: string,
-    options?: {
-      /**
-       * Force the server to apply the latest thread summary regardless
-       * of the auto-compression threshold. Set this on the refresh that
-       * fires right after a user-triggered compact so the bar visibly
-       * drops on the same client that initiated the compact.
-       */
-      applySummary?: 'force';
-    }
-  ) => {
-    const params = new URLSearchParams({ agentId });
-    if (options?.applySummary === 'force') params.set('applySummary', 'force');
-    return fetchData<ThreadContextUsage>(
-      getApiUrl(`/threads/${threadId}/context-usage?${params.toString()}`)
-    );
-  },
+  getContextUsage: (threadId: string, agentId: string) =>
+    fetchData<ThreadContextUsage>(
+      getApiUrl(`/threads/${threadId}/context-usage?${new URLSearchParams({ agentId })}`)
+    ),
   /**
-   * Compact one agent's view of the thread synchronously — the response
-   * resolves once the per-agent summary is persisted. Slow (calls the model),
-   * so callers should show progress UI for the duration.
+   * Fold one agent's older turns now. Resolves once the fold is saved (`folded`), or with the
+   * reason nothing was folded. Slow (calls the summary model), so show progress meanwhile.
    */
   compactAgent: (threadId: string, agentId: string) =>
-    fetchData<{ agentId: string; durationMs: number }>(getApiUrl(`/threads/${threadId}/compact`), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ agentId }),
-    }),
+    fetchData<{ agentId: string; durationMs: number; folded: boolean; skipped?: string }>(
+      getApiUrl(`/threads/${threadId}/compact`),
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ agentId }),
+      }
+    ),
 
   /** Update a message's content (e.g. checkbox toggle autosave). */
   updateMessageContent: (threadId: string, messageId: string, content: string) =>
@@ -931,7 +899,6 @@ export interface ThreadContextUsage {
     /** Number of messages retained after compression. */
     keptMessages?: number;
     /** Whether a thread summary was substituted in. */
-    threadSummaryUsed?: boolean;
     messagesCounted: number;
     /** Message payload only, post-compression — tool calls and results included. */
     messageTokens: number;

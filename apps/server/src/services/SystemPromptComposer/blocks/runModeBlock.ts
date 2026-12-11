@@ -20,10 +20,10 @@
  * text stays byte-identical turn to turn:
  *
  * - A subagent helper (isHelperRun) works alone in its own hidden thread and
- *   cannot DM, hand off or bring anyone in, so it gets only the
+ *   cannot hand off or bring anyone in, so it gets only the
  *   no-fabricated-wakes rule and how to end its turn.
- * - ctx.isDm: a DM / home thread (`threads.kind = 'dm'`) holds the user and
- *   this one agent, and its kind never changes, so it gets a fixed variant
+ * - ctx.isHomeThread: a home thread (`threads.kind = 'home'`) holds the user
+ *   and this one agent, and its kind never changes, so it gets a fixed variant
  *   with nothing about routing, mentions or handoffs: the reply goes to the
  *   user. How to reach agents in another thread (its routing mode, @-tags) is
  *   the snaglet-other-threads skill, loaded when the agent sends there.
@@ -45,13 +45,13 @@ const POST_ONLY_NEW = 'Post only when you have something new; never a "still wai
 const RUN_MODE_TAIL = `
 - **Ending your turn.** Once you stop, you are idle until a new message, mention or trigger wakes you, so don't end by saying you are about to do something: finish it, or hand it off. ${POST_ONLY_NEW}`;
 
-const DM_MODE = `## Threads
-This is a direct conversation between you and the user: your reply is the message and goes to them, and no one else is here. You are woken when they write, and the thread persists.
+const HOME_MODE = `## Threads
+This is your home thread, a conversation between you and the user: your reply is the message and goes to them, and no one else is here. You are woken when they write, and the thread persists.
 - **Ending your turn.** Once you stop, you are idle until a new message or trigger wakes you, so don't end by saying you are about to do something: finish it, or say what is left. ${POST_ONLY_NEW}`;
 
 /**
  * A helper's thread holds only it and its orchestrator, and helpers take no
- * part in DMs or handoffs, so none of that guidance applies. That its reply is
+ * part in handoffs, so none of that guidance applies. That its reply is
  * a report delivered to its orchestrator, and how to ask it a question, are
  * in its own system prompt (subagents/subagentText helperSystemPrompt).
  */
@@ -62,6 +62,6 @@ const RUN_MODE = `${RUN_MODE_HEAD}${RUN_MODE_TAIL}`;
 
 export const runModeBlock: BlockBuilder = async (ctx) => {
   if (isHelperRun(ctx)) return { type: 'text', text: HELPER_MODE };
-  if (ctx.isDm) return { type: 'text', text: DM_MODE };
+  if (ctx.isHomeThread) return { type: 'text', text: HOME_MODE };
   return { type: 'text', text: RUN_MODE };
 };

@@ -7,6 +7,7 @@ import {
   type PaletteEntryHit,
   type PaletteSearchMode,
 } from '@snaglet/shared/constants/paletteSearch';
+import { readTrimmedString } from '@snaglet/shared/utils';
 import { asyncHandler } from '@server/middleware';
 import { sendOk } from '@server/utils/http';
 import { paletteSearch } from '@server/services/search/paletteSearch';
@@ -65,10 +66,6 @@ const FAST_INTERACTIVE_KINDS = PALETTE_NODE_KINDS.filter(
 const CONVERSATION_EVIDENCE_INTENT_RE =
   /\b(?:when|where|what)\s+(?:did|do|have|was|were)\b[^?]*\b(?:discuss(?:ed)?|talk(?:ed)?|mention(?:ed)?|say|said|decid(?:e|ed)|agree(?:d)?)\b/i;
 const STRUCTURED_SCOPE_KINDS = new Set<PaletteNodeKind>(['container', 'doc', 'thread', 'message']);
-
-function normalizeQuery(value: unknown): string {
-  return typeof value === 'string' ? value.trim() : '';
-}
 
 function parseQuery(rawQuery: string): { filter: string | null; searchTerm: string } {
   const trimmed = rawQuery.trimStart();
@@ -271,7 +268,7 @@ const paletteSearchRouter = Router();
 paletteSearchRouter.post(
   '/',
   asyncHandler(async (req: PaletteSearchRequest, res) => {
-    const rawQuery = normalizeQuery(req.body?.query);
+    const rawQuery = readTrimmedString(req.body?.query);
     const mode = normalizeMode(req.body?.mode);
     const projectId = normalizeScope(req.body?.projectId);
     const containerId = normalizeScope(req.body?.containerId);
@@ -490,7 +487,7 @@ paletteSearchRouter.post(
 paletteSearchRouter.post(
   '/resolve-file-path',
   asyncHandler(async (req, res) => {
-    const path = normalizeQuery(req.body?.path);
+    const path = readTrimmedString(req.body?.path);
     const file = path ? await resolveFileNodeByPath(path) : null;
     sendOk(res, { file });
     return;

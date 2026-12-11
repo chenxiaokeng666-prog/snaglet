@@ -10,6 +10,8 @@ import type {
   ClarificationRequestPayload,
   SocketAgentStatusMsg,
   SocketSessionCreatedMsg,
+  SocketThreadCompactedMsg,
+  SocketThreadCompactingMsg,
   SocketThreadMemoryExtractionMsg,
   ToolConfirmationRequestPayload,
   WsMessage,
@@ -91,8 +93,7 @@ export function handleSessionCreated(raw: WsMessage, ctx: FrameHandlerCtx): void
  * later frame arrives after it. Each reported agent gets the reported status
  * (thinking when it names none); terminal frames that fired while the socket
  * was down are lost, so every other run indicator is cleared, as is the live
- * output of a queued agent's finished run. A compaction indicator stays only
- * while the server reports one.
+ * output of a queued agent's finished run.
  */
 function reconcileRunsWithServer(
   session: SocketSessionCreatedMsg['payload'],
@@ -102,15 +103,10 @@ function reconcileRunsWithServer(
   const reported = session.activeAgentStatuses ?? {};
   const shown = new Set(session.activeAgentIds ?? []);
   const running = new Set([...shown].filter((agentId) => reported[agentId] !== 'queued'));
-  const compacting = session.compacting === true;
   const finishedAt = isoNow();
   setAgentStatuses((prev) => {
     const next = new Map<string, AgentStatus>();
-    for (const [agentId, status] of prev) {
-      if (status === 'compacting' && compacting) next.set(agentId, status);
-    }
     for (const agentId of shown) {
-      if (next.has(agentId)) continue;
       const known = prev.get(agentId);
       next.set(
         agentId,
@@ -448,59 +444,31 @@ export function handleAgentStatus(raw: WsMessage, ctx: FrameHandlerCtx): void {
   });
 }
 
-// Compaction is normally thread-scoped (one summary per participant)
-// but the per-agent REST path (the Compact button in an agent's popover)
-// emits the same events with `agentId` set. When present, only that
-// agent flips to 'compacting'; otherwise mark all participants.
-// compact:* events broadcast on the thread channel so the channel
-// guard above already scoped this to us.
-export function handleCompactStarted(raw: WsMessage, ctx: FrameHandlerCtx): void {
-  const { participantAgentIds, setAgentStatuses } = ctx;
-  const p = raw.payload as { agentId?: string };
+// A fold brackets itself with socket:thread:compacting / compacted on the thread channel, so the
+// channel guard above already scoped them to us. Only a manual one marks the agent: an automatic
+// fold runs inside a turn whose own status stays on show.
+export function handleCompacting(raw: WsMessage, ctx: FrameHandlerCtx): void {
+  const { setAgentStatuses } = ctx;
+  const p = raw.payload as SocketThreadCompactingMsg['payload'];
+  if (!p.agentId || p.reason !== 'manual') return;
+  const agentId = p.agentId;
   setAgentStatuses((prev) => {
     const next = new Map(prev);
-    if (p.agentId) {
-      next.set(p.agentId, 'compacting');
-    } else {
-      for (const id of participantAgentIds) next.set(id, 'compacting');
-    }
+    next.set(agentId, 'compacting');
     return next;
   });
 }
 
-export function handleCompactProgress(raw: WsMessage, ctx: FrameHandlerCtx): void {
+export function handleCompacted(raw: WsMessage, ctx: FrameHandlerCtx): void {
   const { setAgentStatuses } = ctx;
-  const p = raw.payload as { agentId: string };
+  const p = raw.payload as SocketThreadCompactedMsg['payload'];
+  if (!p.agentId) return;
+  const agentId = p.agentId;
   setAgentStatuses((prev) => {
-    if (prev.get(p.agentId) !== 'compacting') return prev;
+    if (prev.get(agentId) !== 'compacting') return prev;
     const next = new Map(prev);
-    next.delete(p.agentId);
+    next.delete(agentId);
     return next;
-  });
-}
-
-export function handleCompactCompleteOrError(raw: WsMessage, ctx: FrameHandlerCtx): void {
-  const { setAgentStatuses } = ctx;
-  const p = raw.payload as { agentId?: string };
-  setAgentStatuses((prev) => {
-    // Per-agent path clears just that agent. Thread-wide path
-    // sweeps any remaining 'compacting' entries (some may have
-    // already been cleared by :progress events).
-    if (p.agentId) {
-      if (prev.get(p.agentId) !== 'compacting') return prev;
-      const next = new Map(prev);
-      next.delete(p.agentId);
-      return next;
-    }
-    let mutated = false;
-    const next = new Map(prev);
-    for (const [id, status] of next) {
-      if (status === 'compacting') {
-        next.delete(id);
-        mutated = true;
-      }
-    }
-    return mutated ? next : prev;
   });
 }
 
@@ -513,7 +481,7 @@ const MAX_MEMORY_EXTRACTION_NOTICES = 20;
 /**
  * Compaction-time memory extraction wrote something for one agent: show a
  * "N memories saved · M proposed" meta line. Arrives after
- * `socket:thread:compact:complete`. Not persisted, so it is gone on reload.
+ * `socket:thread:compacted`. Not persisted, so it is gone on reload.
  * The payload's `dropped` count is not kept; it undercounts by design.
  */
 export function handleMemoryExtraction(raw: WsMessage, ctx: FrameHandlerCtx): void {

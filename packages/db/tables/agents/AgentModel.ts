@@ -89,8 +89,6 @@ export interface AgentRow {
    * is archived, never purged, so its runs keep their author.
    */
   parentAgentId: string | null;
-  /** Whether this agent takes part in DMs. Default true. */
-  dmEnabled: boolean;
 }
 
 /** Outcome of a permanent `purge()` (the ghost repoint). Counts the private
@@ -164,7 +162,6 @@ export interface UpdateAgentInput {
   cursorFlower?: string | null;
   cursorColor?: string | null;
   cursorSpec?: Record<string, unknown> | null;
-  dmEnabled?: boolean;
 }
 
 class AgentModelClass extends Model<AgentRow, CreateAgentInput, UpdateAgentInput> {
@@ -192,7 +189,6 @@ class AgentModelClass extends Model<AgentRow, CreateAgentInput, UpdateAgentInput
         cursorColor: 'cursor_color',
         cursorSpec: 'cursor_spec',
         parentAgentId: 'parent_agent_id',
-        dmEnabled: 'dm_enabled',
       },
     });
   }
@@ -232,14 +228,13 @@ class AgentModelClass extends Model<AgentRow, CreateAgentInput, UpdateAgentInput
         a.archived,
         a.archived_at             AS "archivedAt",
         a.deleted_at              AS "deletedAt",
-        a.parent_agent_id         AS "parentAgentId",
-        a.dm_enabled              AS "dmEnabled"
+        a.parent_agent_id         AS "parentAgentId"
       FROM ${this.qualifiedTable} a
     `.trim();
   }
 
-  override async findById(id: string): Promise<AgentRow | null> {
-    const { rows } = await this.pool.query(`${this.agentSelect} WHERE a.id = $1`, [id]);
+  override async findById(id: string, runner: DbQueryable = this.pool): Promise<AgentRow | null> {
+    const { rows } = await runner.query(`${this.agentSelect} WHERE a.id = $1`, [id]);
     return (rows[0] as AgentRow) ?? null;
   }
 
@@ -530,7 +525,36 @@ class AgentModelClass extends Model<AgentRow, CreateAgentInput, UpdateAgentInput
     });
   }
 
+  /**
+   * Create an agent with no home thread: for subagent helpers, which never
+   * have one. A top-level agent goes through {@link createWith}.
+   */
   override async create(input: CreateAgentInput): Promise<AgentRow> {
+    await this.insertRow(input, this.pool);
+    const created = await this.findById(input.id);
+    if (!created) throw new Error(`Failed to create agent: ${input.id}`);
+    return created;
+  }
+
+  /**
+   * Create the agent and run `withAgent` in the same transaction, after the
+   * agent and its member exist: the agent's home thread is created there, so
+   * an agent never exists without one. A failure in either rolls both back.
+   */
+  async createWith(
+    input: CreateAgentInput,
+    withAgent: (tx: DbQueryable) => Promise<unknown>
+  ): Promise<AgentRow> {
+    return transaction(async (tx) => {
+      await this.insertRow(input, tx);
+      await withAgent(tx);
+      const created = await this.findById(input.id, tx);
+      if (!created) throw new Error(`Failed to create agent: ${input.id}`);
+      return created;
+    });
+  }
+
+  private async insertRow(input: CreateAgentInput, runner: DbQueryable): Promise<void> {
     // Agents are not nodes: no Nodes.ensure. The row stands alone.
     // Load the column map first so mapInput recognizes jsonb columns; otherwise
     // array-valued jsonb fields (mcp_servers, tool_access_*_list) get serialized
@@ -538,21 +562,18 @@ class AgentModelClass extends Model<AgentRow, CreateAgentInput, UpdateAgentInput
     // is invalid jsonb. The base create() and our update() both do this.
     await this.ensureColumnMap();
     const { columns, values, placeholders } = this.mapInput(input);
-    await this.pool.query(
+    await runner.query(
       `INSERT INTO ${this.qualifiedTable} (${columns.join(', ')}) VALUES (${placeholders.join(', ')})`,
       values
     );
     // Every agent is a workspace member from birth, so member pickers (a
     // Database `member` relation, for instance) list it before it has ever
     // joined a thread. Idempotent with Members.ensureForAgent's upsert.
-    await this.pool.query(
+    await runner.query(
       `INSERT INTO public.members (kind, agent_id) VALUES ('agent', $1)
        ON CONFLICT (agent_id) WHERE agent_id IS NOT NULL DO NOTHING`,
       [input.id]
     );
-    const created = await this.findById(input.id);
-    if (!created) throw new Error(`Failed to create agent: ${input.id}`);
-    return created;
   }
 
   override async update(id: string, input: UpdateAgentInput): Promise<AgentRow | null> {

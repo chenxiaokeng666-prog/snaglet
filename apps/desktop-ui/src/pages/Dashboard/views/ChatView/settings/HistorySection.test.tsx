@@ -13,9 +13,6 @@ const api = vi.hoisted(() => ({
 }));
 
 vi.mock('@desktop/utils/api', () => ({ threadsApi: api }));
-vi.mock('./CompactAllAgentsPanel', () => ({
-  CompactAllAgentsPanel: () => <button>Compact all</button>,
-}));
 
 import { HistorySection } from './HistorySection';
 
@@ -88,15 +85,9 @@ describe('HistorySection', () => {
     expect(screen.queryByRole('button', { name: 'Trim now' })).toBeNull();
   });
 
-  it('has Compact all in a regular thread', () => {
-    render(<HistorySection threadId="thread-1" onOpenTrim={vi.fn()} />);
-    expect(screen.getByRole('button', { name: 'Compact all' })).toBeInTheDocument();
-  });
-
-  it("keeps a subagent's thread to Trim: no Compact all, no threshold check", () => {
+  it("keeps a subagent's thread to Trim: no threshold check", () => {
     render(<HistorySection threadId="thread-1" helperThread onOpenTrim={vi.fn()} />);
     expect(screen.getByRole('button', { name: 'Trim…' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Compact all' })).toBeNull();
     expect(api.listParticipants).not.toHaveBeenCalled();
   });
 });

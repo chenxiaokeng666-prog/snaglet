@@ -40,11 +40,11 @@ function model(over: Partial<ModelRow> & { modelId: string }): ModelRow {
 async function textFor(
   toolIds: string[],
   currentModelId = 'test-strong',
-  isDm = false,
+  isHomeThread = false,
   onDemandIds: string[] = []
 ): Promise<string | null> {
   const ctx = {
-    isDm,
+    isHomeThread,
     agentTools: toolIds.map((id) => ({ tool: { id } })),
     onDemandBuiltinTools: onDemandIds.map((id) => ({ tool: { id } })),
     agent: { id: 'test-agent-a', provider: 'test-provider' },
@@ -134,10 +134,10 @@ describe('subagentBlock', () => {
   });
 });
 
-test('a DM / home thread drops the @-mention teammate line; group threads keep it', async () => {
+test('a home thread drops the @-mention teammate line; group threads keep it', async () => {
   const group = await textFor(['subagent']);
-  const dm = await textFor(['subagent'], 'test-strong', true);
+  const home = await textFor(['subagent'], 'test-strong', true);
   expect(group).toContain('reached with an `@`-mention');
-  expect(dm).not.toMatch(/@|mention/);
-  expect(dm).toContain('## Subagents');
+  expect(home).not.toMatch(/@|mention/);
+  expect(home).toContain('## Subagents');
 });

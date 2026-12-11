@@ -390,26 +390,4 @@ describe('Agents Routes', () => {
       }
     );
   });
-
-  describe('PATCH /api/agents/:id — dmEnabled', () => {
-    beforeEach(() => {
-      mockGet.mockResolvedValue(makeAgent({ id: 'a1' }));
-      mockUpdate.mockResolvedValue(makeAgent({ id: 'a1', dmEnabled: false }));
-    });
-
-    it('forwards a boolean to agentService.update', async () => {
-      const res = await request(app).patch('/api/agents/a1').send({ dmEnabled: false });
-
-      expect(res.status).toBe(200);
-      expect(mockUpdate).toHaveBeenCalledWith('a1', expect.objectContaining({ dmEnabled: false }));
-    });
-
-    it.each([['no'], [0], [null], [{}]])('rejects a non-boolean (%p) with 400', async (value) => {
-      const res = await request(app).patch('/api/agents/a1').send({ dmEnabled: value });
-
-      expect(res.status).toBe(400);
-      expect(res.body.error.message).toContain('dmEnabled must be a boolean');
-      expect(mockUpdate).not.toHaveBeenCalled();
-    });
-  });
 });

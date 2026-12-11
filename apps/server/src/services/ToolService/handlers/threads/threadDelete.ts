@@ -5,7 +5,6 @@ import { emitThreadDeleted } from '@server/realtime/surfaces/threads';
 import { getErrorMessage } from '@snaglet/shared/utils/errors';
 import { withThreadExecutionPurge } from '@server/services/ThreadExecutionPurgeService';
 import { assertNoHomeThreads } from '@server/services/homeThreadGuard';
-import { assertNotDmThread } from '@server/services/ToolService/lib/targetThread';
 import type { ThreadDeleteInputType } from './threadDeleteInput';
 
 /**
@@ -42,9 +41,8 @@ async function threadDelete(args: ThreadDeleteInputType): Promise<{
   if (!thread) {
     throw new Error(`Thread not found: ${threadId}`);
   }
-  // The home thread first, so an agent reads the same refusal the user does.
+  // An agent reads the same refusal the user does.
   await assertNoHomeThreads([threadId]);
-  await assertNotDmThread('thread op:delete', threadId, undefined, { allowOwnThread: false });
 
   // Scope guard: if a project_id is given, the thread must be scoped to it.
   if (typeof args.project_id === 'string' && args.project_id.trim().length > 0) {

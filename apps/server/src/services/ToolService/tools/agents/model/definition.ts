@@ -71,14 +71,6 @@ const definition: BuiltinToolDefinition = {
             },
             additionalProperties: false,
           },
-          summary: {
-            type: 'object',
-            properties: {
-              maxWords: { type: 'integer', minimum: 1 },
-              tokenThreshold: { type: 'integer', minimum: 1 },
-            },
-            additionalProperties: false,
-          },
         },
         additionalProperties: false,
       },

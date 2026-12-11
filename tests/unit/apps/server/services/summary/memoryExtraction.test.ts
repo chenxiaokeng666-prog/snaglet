@@ -18,7 +18,6 @@
 import { beforeEach, describe, expect, it } from '@jest/globals';
 
 const listByThreadId = jest.fn();
-const getHistoryByThreadAndAgent = jest.fn();
 const listByThread = jest.fn();
 const findSoleHumanAuthorId = jest.fn();
 const findMemberByUser = jest.fn();
@@ -45,12 +44,6 @@ jest.mock('@server/config/logger', () => ({
     warn: jest.fn(),
     error: jest.fn(),
     debug: jest.fn(),
-  },
-}));
-
-jest.mock('@snaglet/db/tables/thread_summaries', () => ({
-  ThreadSummaries: {
-    getHistoryByThreadAndAgent: (...args: unknown[]) => getHistoryByThreadAndAgent(...args),
   },
 }));
 
@@ -138,15 +131,12 @@ const candidatesJson = JSON.stringify([
 
 /** The result shape with every counter at zero. */
 const NO_MEMORIES = { saved: 0, proposed: 0, duplicates: 0, dropped: 0 };
+/** A fold of m3 and m4: older and newer messages stay out of the span. */
+const FOLD = { threadId: THREAD, agentId: AGENT, foldedUnitIds: ['m3', 'm4'] };
 
 describe('extractMemoriesFromCompaction', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    // Two summary versions: v2 (current) covers m3..m4, v1 covered ..m2.
-    getHistoryByThreadAndAgent.mockResolvedValue([
-      { id: 'sum-2', version: 2, isCurrent: true, lastMessageId: 'm4' },
-      { id: 'sum-1', version: 1, isCurrent: false, lastMessageId: 'm2' },
-    ]);
     listByThreadId.mockResolvedValue([
       msg('m1', 'user', 'old covered message about llamas'),
       msg('m2', 'assistant', 'old covered reply about llamas'),
@@ -167,7 +157,7 @@ describe('extractMemoriesFromCompaction', () => {
   });
 
   it('saves agent facts and facts about the human as active verified=false memories', async () => {
-    const result = await extractMemoriesFromCompaction({ threadId: THREAD, agentId: AGENT });
+    const result = await extractMemoriesFromCompaction(FOLD);
 
     expect(result).toEqual({ saved: 2, proposed: 0, duplicates: 0, dropped: 0 });
     expect(storeMemory).toHaveBeenCalledTimes(2);
@@ -195,24 +185,13 @@ describe('extractMemoriesFromCompaction', () => {
     }
   });
 
-  it('sends only the span between the previous and current summary boundaries to the model', async () => {
-    await extractMemoriesFromCompaction({ threadId: THREAD, agentId: AGENT });
-
-    const [, args] = generateUtilityText.mock.calls[0] as [unknown, { userMessage: string }];
-    expect(args.userMessage).toContain('external mode');
-    expect(args.userMessage).toContain('confirmed');
-    expect(args.userMessage).not.toContain('llamas');
-    expect(args.userMessage).not.toContain('beyond the summary boundary');
-  });
-
-  it('mines exactly the folded units when given them, without reading the summary history', async () => {
+  it('mines exactly the folded units', async () => {
     listByThreadId.mockResolvedValue([
       { ...msg('m1', 'user', 'a user message inside a folded unit'), runId: null },
       { ...msg('m2', 'assistant', 'a reply that belongs to a folded run'), runId: 'run-folded' },
       msg('m3', 'user', 'a later message that was not folded'),
       { ...msg('m4', 'assistant', 'a reply from a run that was not folded'), runId: 'run-kept' },
     ]);
-    getHistoryByThreadAndAgent.mockClear();
 
     await extractMemoriesFromCompaction({
       threadId: THREAD,
@@ -225,7 +204,6 @@ describe('extractMemoriesFromCompaction', () => {
     expect(args.userMessage).toContain('a reply that belongs to a folded run');
     expect(args.userMessage).not.toContain('a later message that was not folded');
     expect(args.userMessage).not.toContain('a reply from a run that was not folded');
-    expect(getHistoryByThreadAndAgent).not.toHaveBeenCalled();
   });
 
   it('mines a folded standalone assistant row (no run) by its message id', async () => {
@@ -235,7 +213,7 @@ describe('extractMemoriesFromCompaction', () => {
       { ...msg('m3', 'assistant', 'a standalone row that was not folded'), runId: null },
     ]);
 
-    // historyCompactor reports a standalone unit by its message id (the replay sortId prefix
+    // The compaction service reports a standalone unit by its message id (the replay sortId prefix
     // `__standalone:` is stripped), so the row is found here.
     await extractMemoriesFromCompaction({
       threadId: THREAD,
@@ -267,23 +245,11 @@ describe('extractMemoriesFromCompaction', () => {
       msg('m4', 'assistant', 'real reply inside the span'),
     ]);
 
-    await extractMemoriesFromCompaction({ threadId: THREAD, agentId: AGENT });
+    await extractMemoriesFromCompaction(FOLD);
 
     const [, args] = generateUtilityText.mock.calls[0] as [unknown, { userMessage: string }];
     expect(args.userMessage).toContain('real reply inside the span');
     expect(args.userMessage).not.toContain('quokka joined');
-  });
-
-  it('a fresh single-version summary mines the thread from the beginning', async () => {
-    getHistoryByThreadAndAgent.mockResolvedValue([
-      { id: 'sum-1', version: 1, isCurrent: true, lastMessageId: 'm4' },
-    ]);
-
-    await extractMemoriesFromCompaction({ threadId: THREAD, agentId: AGENT });
-
-    const [, args] = generateUtilityText.mock.calls[0] as [unknown, { userMessage: string }];
-    expect(args.userMessage).toContain('llamas');
-    expect(args.userMessage).not.toContain('beyond the summary boundary');
   });
 
   it("lists the agent's existing branches in the prompt so new memories file beside them", async () => {
@@ -294,7 +260,7 @@ describe('extractMemoriesFromCompaction', () => {
       { id: 'm4', key: 'one-off-fact', content: 'd' },
     ]);
 
-    await extractMemoriesFromCompaction({ threadId: THREAD, agentId: AGENT });
+    await extractMemoriesFromCompaction(FOLD);
 
     expect(listKeyed).toHaveBeenCalledWith({ agentId: AGENT });
     const [, args] = generateUtilityText.mock.calls[0] as [unknown, { userMessage: string }];
@@ -305,7 +271,7 @@ describe('extractMemoriesFromCompaction', () => {
   it('still extracts when the existing branches cannot be read', async () => {
     listKeyed.mockRejectedValue(new Error('db down'));
 
-    const result = await extractMemoriesFromCompaction({ threadId: THREAD, agentId: AGENT });
+    const result = await extractMemoriesFromCompaction(FOLD);
 
     expect(result).toEqual({ saved: 2, proposed: 0, duplicates: 0, dropped: 0 });
     const [, args] = generateUtilityText.mock.calls[0] as [unknown, { userMessage: string }];
@@ -315,7 +281,7 @@ describe('extractMemoriesFromCompaction', () => {
   it('malformed model output yields zero candidates and zero stores, without throwing', async () => {
     generateUtilityText.mockResolvedValue('Sorry, I cannot produce JSON today.');
 
-    const result = await extractMemoriesFromCompaction({ threadId: THREAD, agentId: AGENT });
+    const result = await extractMemoriesFromCompaction(FOLD);
 
     expect(result).toEqual(NO_MEMORIES);
     expect(storeMemory).not.toHaveBeenCalled();
@@ -325,7 +291,7 @@ describe('extractMemoriesFromCompaction', () => {
     it('empty-then-good: retries once with the simplified prompt and proceeds', async () => {
       generateUtilityText.mockResolvedValueOnce('   \n').mockResolvedValueOnce(candidatesJson);
 
-      const result = await extractMemoriesFromCompaction({ threadId: THREAD, agentId: AGENT });
+      const result = await extractMemoriesFromCompaction(FOLD);
 
       expect(result).toEqual({ saved: 2, proposed: 0, duplicates: 0, dropped: 0 });
       expect(generateUtilityText).toHaveBeenCalledTimes(2);
@@ -346,7 +312,7 @@ describe('extractMemoriesFromCompaction', () => {
     it('empty-then-empty: yields zero candidates after exactly two calls', async () => {
       generateUtilityText.mockResolvedValueOnce('').mockResolvedValueOnce('  ');
 
-      const result = await extractMemoriesFromCompaction({ threadId: THREAD, agentId: AGENT });
+      const result = await extractMemoriesFromCompaction(FOLD);
 
       expect(result).toEqual(NO_MEMORIES);
       expect(generateUtilityText).toHaveBeenCalledTimes(2);
@@ -356,7 +322,7 @@ describe('extractMemoriesFromCompaction', () => {
     it('a valid [] first answer is a decision: no retry', async () => {
       generateUtilityText.mockResolvedValue('[]');
 
-      const result = await extractMemoriesFromCompaction({ threadId: THREAD, agentId: AGENT });
+      const result = await extractMemoriesFromCompaction(FOLD);
 
       expect(result).toEqual(NO_MEMORIES);
       expect(generateUtilityText).toHaveBeenCalledTimes(1);
@@ -365,7 +331,7 @@ describe('extractMemoriesFromCompaction', () => {
     it('a well-formed array of invalid items is a decision: no retry', async () => {
       generateUtilityText.mockResolvedValue('[{"key": 42}]');
 
-      const result = await extractMemoriesFromCompaction({ threadId: THREAD, agentId: AGENT });
+      const result = await extractMemoriesFromCompaction(FOLD);
 
       expect(result).toEqual(NO_MEMORIES);
       expect(generateUtilityText).toHaveBeenCalledTimes(1);
@@ -376,7 +342,7 @@ describe('extractMemoriesFromCompaction', () => {
         .mockResolvedValueOnce('Sorry, I cannot produce JSON today.')
         .mockResolvedValueOnce(candidatesJson);
 
-      const result = await extractMemoriesFromCompaction({ threadId: THREAD, agentId: AGENT });
+      const result = await extractMemoriesFromCompaction(FOLD);
 
       expect(result).toEqual({ saved: 2, proposed: 0, duplicates: 0, dropped: 0 });
       expect(generateUtilityText).toHaveBeenCalledTimes(2);
@@ -387,9 +353,7 @@ describe('extractMemoriesFromCompaction', () => {
         .mockResolvedValueOnce('')
         .mockRejectedValueOnce(new Error('provider exploded on retry'));
 
-      await expect(
-        extractMemoriesFromCompaction({ threadId: THREAD, agentId: AGENT })
-      ).resolves.toEqual(NO_MEMORIES);
+      await expect(extractMemoriesFromCompaction(FOLD)).resolves.toEqual(NO_MEMORIES);
       expect(storeMemory).not.toHaveBeenCalled();
     });
   });
@@ -409,7 +373,7 @@ describe('extractMemoriesFromCompaction', () => {
     }));
     generateUtilityText.mockResolvedValue(JSON.stringify(many));
 
-    const result = await extractMemoriesFromCompaction({ threadId: THREAD, agentId: AGENT });
+    const result = await extractMemoriesFromCompaction(FOLD);
 
     expect(storeMemory).toHaveBeenCalledTimes(MEMORY_EXTRACTION_MAX_CANDIDATES);
     expect(result.saved).toBe(MEMORY_EXTRACTION_MAX_CANDIDATES);
@@ -438,7 +402,7 @@ describe('extractMemoriesFromCompaction', () => {
       ])
     );
 
-    const result = await extractMemoriesFromCompaction({ threadId: THREAD, agentId: AGENT });
+    const result = await extractMemoriesFromCompaction(FOLD);
 
     // All three survive — kind steers recall, it is not a safety gate.
     expect(result.saved).toBe(3);
@@ -463,7 +427,7 @@ describe('extractMemoriesFromCompaction', () => {
       isDuplicate: true,
     });
 
-    const result = await extractMemoriesFromCompaction({ threadId: THREAD, agentId: AGENT });
+    const result = await extractMemoriesFromCompaction(FOLD);
 
     expect(result).toEqual({ saved: 1, proposed: 0, duplicates: 1, dropped: 0 });
   });
@@ -494,7 +458,7 @@ describe('extractMemoriesFromCompaction', () => {
       ])
     );
 
-    const result = await extractMemoriesFromCompaction({ threadId: THREAD, agentId: AGENT });
+    const result = await extractMemoriesFromCompaction(FOLD);
 
     expect(result).toEqual(NO_MEMORIES);
     expect(storeMemory).not.toHaveBeenCalled();
@@ -507,7 +471,7 @@ describe('extractMemoriesFromCompaction', () => {
     findSoleHumanAuthorId.mockResolvedValue('user-1');
     findMemberByUser.mockResolvedValue({ id: 'member-user-1', kind: 'user', userId: 'user-1' });
 
-    const result = await extractMemoriesFromCompaction({ threadId: THREAD, agentId: AGENT });
+    const result = await extractMemoriesFromCompaction(FOLD);
 
     expect(result).toEqual({ saved: 2, proposed: 0, duplicates: 0, dropped: 0 });
     expect(findSoleHumanAuthorId).toHaveBeenCalledWith(THREAD);
@@ -534,7 +498,7 @@ describe('extractMemoriesFromCompaction', () => {
   ])('drops member facts when the owner is ambiguous (%s)', async (_label, participants) => {
     listByThread.mockResolvedValue(participants);
 
-    const result = await extractMemoriesFromCompaction({ threadId: THREAD, agentId: AGENT });
+    const result = await extractMemoriesFromCompaction(FOLD);
 
     // The agent fact still lands; the member fact is dropped, not misfiled.
     expect(result).toEqual({ saved: 1, proposed: 0, duplicates: 0, dropped: 1 });
@@ -553,36 +517,23 @@ describe('extractMemoriesFromCompaction', () => {
   it('resolves empty when no utility model is available, without calling the provider', async () => {
     resolveUtilityModel.mockResolvedValue({ ok: false, reason: 'no-credentials' });
 
-    const result = await extractMemoriesFromCompaction({ threadId: THREAD, agentId: AGENT });
+    const result = await extractMemoriesFromCompaction(FOLD);
 
     expect(result).toEqual(NO_MEMORIES);
     expect(generateUtilityText).not.toHaveBeenCalled();
     expect(storeMemory).not.toHaveBeenCalled();
   });
 
-  it('resolves empty when there is no summary yet (nothing was compacted)', async () => {
-    getHistoryByThreadAndAgent.mockResolvedValue([]);
-
-    const result = await extractMemoriesFromCompaction({ threadId: THREAD, agentId: AGENT });
-
-    expect(result).toEqual(NO_MEMORIES);
-    expect(generateUtilityText).not.toHaveBeenCalled();
-  });
-
   it('contains a provider failure: resolves empty instead of rejecting', async () => {
     generateUtilityText.mockRejectedValue(new Error('provider exploded'));
 
-    await expect(
-      extractMemoriesFromCompaction({ threadId: THREAD, agentId: AGENT })
-    ).resolves.toEqual(NO_MEMORIES);
+    await expect(extractMemoriesFromCompaction(FOLD)).resolves.toEqual(NO_MEMORIES);
   });
 
   it('contains a DB failure: resolves empty instead of rejecting', async () => {
-    getHistoryByThreadAndAgent.mockRejectedValue(new Error('db down'));
+    listByThreadId.mockRejectedValue(new Error('db down'));
 
-    await expect(
-      extractMemoriesFromCompaction({ threadId: THREAD, agentId: AGENT })
-    ).resolves.toEqual(NO_MEMORIES);
+    await expect(extractMemoriesFromCompaction(FOLD)).resolves.toEqual(NO_MEMORIES);
   });
 
   it('a failing save drops that candidate but keeps saving the rest', async () => {
@@ -598,7 +549,7 @@ describe('extractMemoriesFromCompaction', () => {
       isDuplicate: false,
     });
 
-    const result = await extractMemoriesFromCompaction({ threadId: THREAD, agentId: AGENT });
+    const result = await extractMemoriesFromCompaction(FOLD);
 
     expect(result).toEqual({ saved: 1, proposed: 0, duplicates: 0, dropped: 1 });
     expect(storeMemory).toHaveBeenCalledTimes(2);

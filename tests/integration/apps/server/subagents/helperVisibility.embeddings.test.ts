@@ -31,7 +31,6 @@ import {
   isHelperThread,
   isKnownHelperThread,
 } from '@server/services/subagents/helperVisibility';
-import { summaryService } from '@server/services/SummaryService';
 import { haltOnSummaryFailure } from '@server/services/summary/summaryHalt';
 import { notificationService } from '@server/services/NotificationService';
 import {
@@ -198,16 +197,6 @@ describe('subagent helper threads are summarized but never embedded or announced
   });
 
   describe('summaries', () => {
-    it('a helper thread is summarized like any thread (its summaries compact its context)', async () => {
-      const outcome = await summaryService.generateSummary({
-        threadId: HELPER_THREAD_ID,
-        agentId: HELPER_AGENT_ID,
-      });
-      // No summary model is configured here, so the pass stops at model
-      // resolution; it does not stop earlier as a helper thread.
-      expect(outcome).not.toMatchObject({ reason: 'helper-thread' });
-    });
-
     it('a helper summary is never an embedding target', async () => {
       // seedHelperWorkspace wrote one summary in each thread.
       const ids = (await listEmbeddingTargets(['thread_summary'])).map((t) => t.nodeId);
@@ -218,7 +207,7 @@ describe('subagent helper threads are summarized but never embedded or announced
     });
 
     it('a failing summary never halts a hidden helper thread; a visible one still halts', async () => {
-      const broken = { status: 'skipped', reason: 'no-credentials' } as const;
+      const broken = { ok: false, reason: 'no-credentials' } as const;
       expect(await haltOnSummaryFailure(broken, { threadId: HELPER_THREAD_ID })).toBeNull();
       expect(await haltOnSummaryFailure(broken, { threadId: THREAD_ID })).not.toBeNull();
     });

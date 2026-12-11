@@ -1,4 +1,5 @@
 import type { ToolRow } from '@desktop/utils/api';
+import { capitalize } from '@snaglet/shared/utils';
 
 export interface ToolGroup {
   key: string;
@@ -31,12 +32,7 @@ const LABEL_OVERRIDES: Record<string, string> = {
 
 function labelFor(segment: string): string {
   return (
-    LABEL_OVERRIDES[segment] ??
-    segment
-      .split(/[-_]/)
-      .filter(Boolean)
-      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-      .join(' ')
+    LABEL_OVERRIDES[segment] ?? segment.split(/[-_]/).filter(Boolean).map(capitalize).join(' ')
   );
 }
 

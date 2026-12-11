@@ -12,6 +12,10 @@ describe('chip title escaping', () => {
   it('flattens line breaks, which a single-line label cannot hold', () => {
     expect(unescapeChipTitle(escapeChipTitle('First\nSecond\r\nThird'))).toBe('First Second Third');
   });
+
+  it('escapes bracket and backslash combinations and collapses consecutive newlines', () => {
+    expect(escapeChipTitle('[Draft]\\Memo\r\n\nNext [2]')).toBe('\\[Draft\\]\\\\Memo Next \\[2\\]');
+  });
 });
 
 describe('toggleChipIncludeInMarkdown with escaped titles', () => {

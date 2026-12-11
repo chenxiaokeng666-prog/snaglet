@@ -7,6 +7,28 @@ numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-10
+
+### Added
+
+- Code blocks have a Copy button. On Mermaid diagrams, it copies the diagram source.
+
+### Changed
+
+- Every agent has one home thread, on its **Home** tab. It can be cleared or forked, and goes
+  only when the agent is deleted.
+- Agents can no longer message each other directly. Upgrading deletes those messages; your
+  conversation with each agent is kept as its home thread.
+- Commits an agent makes use your own git name and email instead of the agent's name.
+- Compact all is gone from thread settings; use Compact on each agent's avatar.
+
+### Fixed
+
+- Compact now shrinks what the agent sees on its next turn and saves memories from the folded
+  turns. Before, the usage bar dropped and came back on reload.
+- A helper's result wakes an idle agent in a group thread while other agents are still running.
+- A repeating calendar event that spans a daylight saving change ended an hour early or late.
+
 ## [1.0.2] - 2026-12-06
 
 ### Added

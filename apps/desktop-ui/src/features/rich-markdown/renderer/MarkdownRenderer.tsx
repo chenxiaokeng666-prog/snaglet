@@ -5,6 +5,7 @@ import remarkGfm from 'remark-gfm';
 
 import { WikiLinkPreviewModal } from '@desktop/features/rich-markdown/preview/WikiLinkPreviewModal';
 import { Chip } from './Chip';
+import { CodeBlock } from '@desktop/components/CodeBlock';
 import { ExpandableCell } from './ExpandableCell';
 import { MarkdownTable } from './MarkdownTable';
 import { MermaidDiagram } from './MermaidDiagram';
@@ -97,9 +98,6 @@ interface MarkdownRendererProps {
    *  Default false: read-only renderings (chat messages, previews, a
    *  transclusion's content) show no edit controls on their chips. */
   showIncludeToggle?: boolean;
-  /** Called from a chip's "×" button to strip it from the source. The button
-   *  shows only when this is set. */
-  onChipRemove?: (href: string) => void;
   /** Transclusion nesting depth, 0 at the top. At MAX_TRANSCLUSION_DEPTH, transclusions
    *  render as chips so self-including docs can't recurse forever. */
   depth?: number;
@@ -122,7 +120,6 @@ const MarkdownRendererImpl: FC<MarkdownRendererProps> = ({
   className,
   onConvertIncludeToLink,
   showIncludeToggle = false,
-  onChipRemove,
   depth = 0,
   onCheckboxToggle,
 }) => {
@@ -235,7 +232,6 @@ const MarkdownRendererImpl: FC<MarkdownRendererProps> = ({
             href={href!}
             title={children as ReactNode}
             showIncludeToggle={showIncludeToggle}
-            onRemove={onChipRemove}
           />
         );
       },
@@ -285,7 +281,6 @@ const MarkdownRendererImpl: FC<MarkdownRendererProps> = ({
                   ? (liveTitle) => onConvertIncludeToLink(src!, liveTitle)
                   : undefined
               }
-              onRemove={onChipRemove ? () => onChipRemove(src!) : undefined}
             />
           );
         }
@@ -298,7 +293,6 @@ const MarkdownRendererImpl: FC<MarkdownRendererProps> = ({
             title={alt ?? ''}
             include
             showIncludeToggle={showIncludeToggle}
-            onRemove={onChipRemove}
           />
         );
       },
@@ -328,9 +322,16 @@ const MarkdownRendererImpl: FC<MarkdownRendererProps> = ({
           if (!filePreview && isMermaidBlock(language, source))
             return (
               <div className={rest.className}>
-                <MermaidDiagram source={source} />
+                <MermaidDiagram source={source} showCopy />
               </div>
             );
+          return (
+            <CodeBlock source={source} language={language}>
+              <pre {...rest} {...WHEEL_SCROLL_X_PROPS}>
+                {children}
+              </pre>
+            </CodeBlock>
+          );
         }
         return (
           <pre {...rest} {...WHEEL_SCROLL_X_PROPS}>
@@ -389,7 +390,6 @@ const MarkdownRendererImpl: FC<MarkdownRendererProps> = ({
       messageKey,
       onConvertIncludeToLink,
       showIncludeToggle,
-      onChipRemove,
       depth,
       onCheckboxToggle,
       filePreview,

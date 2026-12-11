@@ -185,11 +185,12 @@ function singleEventOccurrence(event: CalendarEventRow): CalendarEventOccurrence
 
 /**
  * A repeating event's occurrences inside the window: its rule expanded from
- * the event's start, each the event's own length. The first keeps the plain
- * `event:<id>` key; later ones add their wall time. Series-wide, so none
- * can be moved or resized on its own.
+ * the event's start, each the event's own length: whole days for an all-day
+ * event, wall-clock time in its zone for a timed one, as for repeating rows.
+ * The first keeps the plain `event:<id>` key; later ones add their wall
+ * time. Series-wide, so none can be moved or resized on its own.
  */
-function repeatingEventOccurrences(
+export function repeatingEventOccurrences(
   event: CalendarEventRow,
   window: Window
 ): CalendarEventOccurrence[] {
@@ -204,9 +205,7 @@ function repeatingEventOccurrences(
       const startDate = wall.slice(0, 10);
       time = { kind: 'all_day', startDate, endDate: addDays(startDate, length) };
     } else {
-      const length = Date.parse(event.time.endAt) - Date.parse(event.time.startAt);
-      const start = wallInstant(wall, repeat.tz);
-      time = { kind: 'timed', start, end: new Date(Date.parse(start) + length).toISOString() };
+      time = wallTime(wall, repeat, eventLength(event.time, repeat));
     }
     if (!overlaps(time, window)) continue;
     out.push({
@@ -219,6 +218,19 @@ function repeatingEventOccurrences(
     });
   }
   return out;
+}
+
+/**
+ * A timed event's length as a row length: wall-clock time in the repeat's
+ * zone, or its real length when the end's wall time isn't after the start's
+ * (an end in a fall-back hour that repeats).
+ */
+function eventLength(
+  time: Extract<CalendarEventRow['time'], { kind: 'timed' }>,
+  repeat: TableRepeat
+): RowLength {
+  const wall = wallSpanMs(time.startAt, time.endAt, repeat.tz);
+  return { days: 0, wallMs: wall > 0 ? wall : Date.parse(time.endAt) - Date.parse(time.startAt) };
 }
 
 // --- rows ---------------------------------------------------------------------
@@ -273,10 +285,17 @@ function rowLength(binding: BindingMeta, row: BindingRow, repeat: TableRepeat): 
   if (!row.start || !row.end) return { days: 0, wallMs: 0 };
   if (binding.fieldType === 'date')
     return { days: Math.max(0, dayDiff(row.start.slice(0, 10), row.end)), wallMs: 0 };
-  const from = instantToWall(row.start, repeat.tz);
-  const to = instantToWall(row.end, repeat.tz);
-  const ms = from && to ? (wallMs(to) ?? 0) - (wallMs(from) ?? 0) : 0;
-  return { days: 0, wallMs: Math.max(0, ms) };
+  return { days: 0, wallMs: Math.max(0, wallSpanMs(row.start, row.end, repeat.tz)) };
+}
+
+/**
+ * Wall-clock time from one instant to another in `tz`; 0 when either can't
+ * be placed. Negative when the end's wall time is before the start's.
+ */
+function wallSpanMs(startAt: string, endAt: string, tz: string): number {
+  const from = instantToWall(startAt, tz);
+  const to = instantToWall(endAt, tz);
+  return from && to ? (wallMs(to) ?? 0) - (wallMs(from) ?? 0) : 0;
 }
 
 /** Whether occurrences of that length have an end of their own. */

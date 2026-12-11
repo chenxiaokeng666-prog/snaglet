@@ -169,15 +169,15 @@ describe('thread op add_agents', () => {
     expect(mockEmitParticipantAdded).not.toHaveBeenCalled();
   });
 
-  it("refuses a subagent's thread and a DM thread", async () => {
+  it("refuses a subagent's thread and a home thread", async () => {
     mockThreadFindById.mockResolvedValue({ ...THREAD, parentThreadId: 'thread-0' });
     await expect(
       threadAddAgents({ thread_id: 'thread-1', agent_ids: ['agent-1'] }, {}, {} as never)
     ).rejects.toThrow("agents can't be added to a subagent's thread");
-    mockThreadFindById.mockResolvedValue({ ...THREAD, kind: 'dm' });
+    mockThreadFindById.mockResolvedValue({ ...THREAD, kind: 'home' });
     await expect(
       threadAddAgents({ thread_id: 'thread-1', agent_ids: ['agent-1'] }, {}, {} as never)
-    ).rejects.toThrow(/direct-message thread/);
+    ).rejects.toThrow(/home thread/);
     expect(mockAddParticipant).not.toHaveBeenCalled();
   });
 
@@ -413,14 +413,14 @@ describe('thread op remove_agents', () => {
     expect(mockRemoveAgentParticipant).not.toHaveBeenCalled();
   });
 
-  it('refuses a DM thread', async () => {
-    mockThreadFindById.mockResolvedValue({ ...THREAD, kind: 'dm' });
+  it('refuses a home thread', async () => {
+    mockThreadFindById.mockResolvedValue({ ...THREAD, kind: 'home' });
     await expect(
       threadRemoveAgents({ thread_id: 'thread-1', agent_ids: ['agent-nova'] }, {}, {
         agentId: 'agent-lead',
         threadId: 'thread-other',
       } as never)
-    ).rejects.toThrow(/direct-message thread/);
+    ).rejects.toThrow(/home thread/);
     expect(mockRemoveAgentParticipant).not.toHaveBeenCalled();
   });
 

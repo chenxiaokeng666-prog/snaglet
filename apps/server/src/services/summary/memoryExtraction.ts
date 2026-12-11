@@ -11,7 +11,6 @@
  */
 
 import { Messages, type MessageRow } from '@snaglet/db/tables/messages';
-import { ThreadSummaries } from '@snaglet/db/tables/thread_summaries';
 import { getErrorMessage, safeJsonParse } from '@snaglet/shared/utils';
 import { logger } from '@server/config/logger';
 import { memoryService } from '@server/services/MemoryService';
@@ -266,31 +265,6 @@ export function parseExtractionResponse(raw: string): ExtractedMemoryCandidate[]
   return candidates;
 }
 
-/**
- * Reconstruct the message span the current summary version newly covered for
- * (thread, agent): everything after the previous version's lastMessageId
- * boundary, through the current version's. This is the same span the
- * summarizer just read — the messages about to become unreachable.
- */
-async function loadCompactedSpan(threadId: string, agentId: string): Promise<MessageRow[]> {
-  const history = await ThreadSummaries.getHistoryByThreadAndAgent(threadId, agentId);
-  const current = history.find((row) => row.isCurrent) ?? history[0] ?? null;
-  if (!current) return [];
-  // History is version-DESC, so the first strictly-older version is the
-  // previous boundary.
-  const previous = history.find((row) => row.version < current.version) ?? null;
-
-  const all = await Messages.listByThreadId(threadId);
-  // A missing previous boundary (fresh summary, or the boundary message was
-  // deleted) starts the span at the beginning: findIndex's -1 + 1 === 0.
-  const startIdx = previous?.lastMessageId
-    ? all.findIndex((m) => m.id === previous.lastMessageId) + 1
-    : 0;
-  const endIdx = current.lastMessageId ? all.findIndex((m) => m.id === current.lastMessageId) : -1;
-  // Missing current boundary: best-effort tail rather than nothing.
-  return endIdx >= 0 ? all.slice(startIdx, endIdx + 1) : all.slice(startIdx);
-}
-
 /** The messages of the folded replay units: a unit is a message itself or all of a run's. */
 async function loadFoldedUnitMessages(
   threadId: string,
@@ -345,12 +319,8 @@ export interface MemoryExtractionArgs {
   threadId: string;
   agentId: string;
   agentNameMap?: Map<string, string>;
-  /**
-   * Ids of the replay units a history compaction just folded (message ids and run ids). When
-   * given, exactly the messages in those units are mined; otherwise the span the latest digest
-   * version covered is.
-   */
-  foldedUnitIds?: readonly string[];
+  /** Ids of the replay units a fold just folded (message ids and run ids); their messages are mined. */
+  foldedUnitIds: readonly string[];
 }
 
 /**
@@ -364,11 +334,9 @@ export async function extractMemoriesFromCompaction(
 ): Promise<MemoryExtractionResult> {
   const label = `thread ${args.threadId} / agent ${args.agentId}`;
   try {
-    const span = (
-      args.foldedUnitIds
-        ? await loadFoldedUnitMessages(args.threadId, args.foldedUnitIds)
-        : await loadCompactedSpan(args.threadId, args.agentId)
-    ).filter((message) => message.messageType !== 'thread_event');
+    const span = (await loadFoldedUnitMessages(args.threadId, args.foldedUnitIds)).filter(
+      (message) => message.messageType !== 'thread_event'
+    );
     if (span.length === 0) {
       logger.debug(`[memory-extraction] ${label}: no compacted span to mine`);
       return EMPTY_RESULT;
@@ -403,8 +371,7 @@ export async function extractMemoriesFromCompaction(
     // by the outer catch like any other model failure.
     const firstProblem = classifyUnusableExtractionOutput(raw);
     if (firstProblem !== null) {
-      // warn, not info — parity with the summary path's retry discard
-      // (SummaryService.ts).
+      // warn, not info: the output is discarded and retried.
       logger.warn(
         `[memory-extraction] ${label}: discarded output from ` +
           `${resolution.model.providerId}/${resolution.model.modelId} (${firstProblem}) — ` +

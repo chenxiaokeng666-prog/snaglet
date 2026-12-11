@@ -810,7 +810,7 @@ export function useDashboardLayout(): UseDashboardLayoutResult {
       ),
     [setSelectionInActivePane]
   );
-  // Surfaces outside this hook (e.g. the DM Fork confirmation toast) open a
+  // Surfaces outside this hook (e.g. the home thread's Fork confirmation toast) open a
   // workspace thread through the global open-thread bus; route it through the
   // active pane like any other thread open.
   useEffect(

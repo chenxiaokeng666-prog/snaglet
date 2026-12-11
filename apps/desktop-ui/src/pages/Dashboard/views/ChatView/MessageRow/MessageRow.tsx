@@ -80,7 +80,7 @@ const ConfigureModelLink: FC<{ agentId: string }> = ({ agentId }) => {
 
 /**
  * Who wrote a row, for surfaces that show an avatar beside each bubble (the
- * DM reading pane). Pass one stable object per author: rows are memoized.
+ * home thread view). Pass one stable object per author: rows are memoized.
  */
 export interface MessageAuthor {
   name: string;

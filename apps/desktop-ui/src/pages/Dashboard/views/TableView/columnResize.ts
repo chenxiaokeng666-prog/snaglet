@@ -5,6 +5,7 @@ import {
   type TableField,
 } from '@snaglet/shared/types';
 import { getEffectiveZoom } from '@desktop/utils/cssZoom';
+import { clamp } from '@snaglet/shared/utils';
 
 /** Pointer travel before a press on a column edge becomes a resize. */
 const RESIZE_THRESHOLD_PX = 4;
@@ -17,7 +18,7 @@ const LIVE_WIDTH_PROPERTY = '--table-resize-width';
 
 /** A width in the range a field may be set to, in whole px. */
 export function clampColumnWidth(px: number): number {
-  return Math.min(TABLE_FIELD_WIDTH_MAX, Math.max(TABLE_FIELD_WIDTH_MIN, Math.round(px)));
+  return clamp(Math.round(px), TABLE_FIELD_WIDTH_MIN, TABLE_FIELD_WIDTH_MAX);
 }
 
 /**

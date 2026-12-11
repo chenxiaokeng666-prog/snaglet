@@ -4,6 +4,7 @@ import {
   TABLE_REFERENCE_KINDS,
   type TableReferenceKind,
 } from '../types/table-references';
+import { escapeMarkdownLinkLabel } from './strings';
 
 export function isTableReferenceKind(value: unknown): value is TableReferenceKind {
   return TABLE_REFERENCE_KINDS.some((kind) => kind === value);
@@ -75,6 +76,5 @@ export function unwrapTableReferenceChip(value: string): string {
 
 /** Chip markdown for an item: `[Title](id)`, the title's brackets and backslashes escaped. */
 export function tableReferenceChip(id: string, title: string): string {
-  const label = title.replace(/[\r\n]+/g, ' ').replace(/[[\]\\]/g, '\\$&');
-  return `[${label}](${id})`;
+  return `[${escapeMarkdownLinkLabel(title)}](${id})`;
 }

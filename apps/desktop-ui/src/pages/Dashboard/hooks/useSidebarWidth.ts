@@ -1,4 +1,5 @@
 import { SIDEBAR_MIN_WIDTH, SIDEBAR_MAX_WIDTH } from '@snaglet/shared/types';
+import { clamp } from '@snaglet/shared/utils';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 // useSidebarWidth — manages the resizable dashboard sidebar width.
@@ -36,7 +37,7 @@ const KEY_STEP = 16;
 
 function clampTo({ min, max, defaultWidth }: SidebarWidthOptions, value: number): number {
   if (Number.isNaN(value)) return defaultWidth;
-  return Math.min(max, Math.max(min, value));
+  return clamp(value, min, max);
 }
 
 function readInitialWidth(options: SidebarWidthOptions): number {

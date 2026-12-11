@@ -41,7 +41,6 @@ export interface FrameHandlerCtx {
   threadId: string;
   send: (message: WsMessage) => void;
   failSend: (optimisticId: string, text: string, reason: string) => void;
-  participantAgentIds: string[];
   correlation: ToolCallCorrelation;
   streamingRef: RefObject<Map<string, StreamingMessage>>;
   pendingSendRef: RefObject<PendingSend | null>;

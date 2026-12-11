@@ -1,0 +1,17 @@
+/* ConfigField — labeled field wrapper */
+.configField {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.configFieldLabel {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-wide);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}

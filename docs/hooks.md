@@ -66,7 +66,7 @@ export default defineHook({
 Server paths are relative to `apps/server/src/services/`.
 
 - `customHooks/HookRegistryService.ts` scans `~/.snaglet/hooks/`. It builds each folder with
-  esbuild against a vendored `@snaglet/sdk` (`customHooks/buildHookBundle.ts`) into
+  esbuild, embedding `@snaglet/sdk` from memory (`customHooks/buildHookBundle.ts`), into
   `~/.snaglet/build/hooks/`, reads its triggers, subscribes its events and writes its schedules to
   `schedules`. State is in `hook_registrations`. An edit keeps the enabled flag; new code clears
   run-as and the unattended choice.

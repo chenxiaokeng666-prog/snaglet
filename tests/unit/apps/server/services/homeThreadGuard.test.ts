@@ -1,5 +1,5 @@
 /**
- * homeThreadGuard — a home thread (the user's DM with an agent) is refused
+ * homeThreadGuard — a home thread (`threads.kind = 'home'`) is refused
  * with one message, a 403 that names it; anything else passes.
  */
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';

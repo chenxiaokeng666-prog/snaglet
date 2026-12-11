@@ -27,9 +27,6 @@ jest.mock('@server/services/settings', () => ({
 jest.mock('@server/services/AgentService', () => ({
   agentService: { get: async () => undefined },
 }));
-jest.mock('@server/services/SummaryService', () => ({
-  summaryService: { getThreadSummary: async () => null },
-}));
 jest.mock('@server/services/SocketService/handlers/chatPhases/buildPriorRunHint', () => ({
   buildPriorRunHint: async () => null,
 }));

@@ -28,15 +28,15 @@ const PART_2 = `
 
 Pick a small, fast model for lookups, extraction and summaries and a strong one for writing, code, planning and judgment calls (\`subagent\` op \`models\` lists yours). A helper sees only its brief: say in it what done looks like and where results go, and for long work point it at the checklist in a task table or the work's own doc. Ending your turn to await a report is the one exception to finishing what you announce; never write or guess a report yourself.`;
 
-/** Group threads only: a DM / home thread has no teammates to @-mention. */
+/** Group threads only: a home thread has no teammates to @-mention. */
 const TEAMMATE_LINE = ' A teammate in your thread is reached with an `@`-mention, not a helper.';
 const GUIDANCE = `${PART_1}${TEAMMATE_LINE}${PART_2}`;
-const DM_GUIDANCE = `${PART_1}${PART_2}`;
+const HOME_GUIDANCE = `${PART_1}${PART_2}`;
 
 export const subagentBlock: BlockBuilder = async (ctx) => {
   // Reachable natively or named in builtinToolsBlock.
   if (!canReachBuiltin(ctx, 'subagent')) return null;
   // No cache_control here — composeSystemPrompt places the single system
   // breakpoint on whichever block renders last.
-  return { type: 'text', text: ctx.isDm ? DM_GUIDANCE : GUIDANCE };
+  return { type: 'text', text: ctx.isHomeThread ? HOME_GUIDANCE : GUIDANCE };
 };

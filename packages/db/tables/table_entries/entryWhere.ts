@@ -1,4 +1,4 @@
-import { quoteIdentifier } from '@snaglet/db/sql-utils';
+import { likeLiteral, quoteIdentifier } from '@snaglet/db/sql-utils';
 import {
   TABLE_ENTRY_WHERE_MAX,
   TABLE_ENTRY_WHERE_OPERATORS,
@@ -8,7 +8,6 @@ import {
 } from '@snaglet/shared/types';
 import { isRange, zoneLiteral } from '../table_fields/fieldSchema';
 import { entryBadRequest } from './entrySchema';
-import { likeLiteral } from './entryFilter';
 
 const EMPTY_OPERATORS: readonly TableEntryWhereOperator[] = ['is_empty', 'is_not_empty'];
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;

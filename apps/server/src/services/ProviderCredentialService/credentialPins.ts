@@ -27,6 +27,7 @@ import {
   type SummaryModelRef,
   type ThreadAgentSummaryModels,
 } from '@server/services/settings/categories/agent';
+import { plural } from '@snaglet/shared/utils';
 import { normalizeProviderId } from './normalization';
 
 type Tx = Parameters<Parameters<typeof transaction>[0]>[0];
@@ -68,10 +69,6 @@ export function hasPinChanges(changes: CredentialPinChanges): boolean {
     changes.summaryOverrideAgentIds.length > 0 ||
     changes.threadSummaryOverrides.length > 0
   );
-}
-
-function plural(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`;
 }
 
 /** One human sentence for logs, sign-in results and the Providers page. */

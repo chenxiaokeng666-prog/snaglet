@@ -10,7 +10,6 @@ import type { SystemPromptContext } from '@server/services/SystemPromptComposer/
 
 const SKILLS = [
   'snaglet-agent-collab',
-  'snaglet-dms',
   'snaglet-group-threads',
   'snaglet-other-threads',
   'snaglet-projects',
@@ -33,12 +32,7 @@ describe('helper prompt variant', () => {
   it('does not list the collaboration hub or its leaves', async () => {
     const helper = (await skillCatalogBlock(ctx('agent-orchestrator')))?.text ?? '';
     const agent = (await skillCatalogBlock(ctx(null)))?.text ?? '';
-    for (const slug of [
-      'snaglet-agent-collab',
-      'snaglet-dms',
-      'snaglet-group-threads',
-      'snaglet-other-threads',
-    ]) {
+    for (const slug of ['snaglet-agent-collab', 'snaglet-group-threads', 'snaglet-other-threads']) {
       expect(agent).toContain(`\`${slug}\``);
       expect(helper).not.toContain(`\`${slug}\``);
     }

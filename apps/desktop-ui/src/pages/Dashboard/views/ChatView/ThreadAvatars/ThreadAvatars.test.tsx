@@ -139,7 +139,7 @@ describe('the avatar row', () => {
     expect(screen.getByRole('button', { name: 'Beta, 80% of context used' })).toBeInTheDocument();
   });
 
-  it('counts a new summary at once when a compaction ends', async () => {
+  it('re-reads the usage when a compaction ends', async () => {
     render(<ThreadAvatars threadId={THREAD_ID} />);
     await screen.findByRole('button', { name: 'Alpha, 42% of context used' });
 
@@ -147,16 +147,14 @@ describe('the avatar row', () => {
     act(() => {
       for (const listener of ws.listeners) {
         listener({
-          type: 'socket:thread:compact:complete',
+          type: 'socket:thread:compacted',
           payload: { threadId: THREAD_ID, agentId: 'a1' },
         });
       }
     });
 
     expect(await screen.findByRole('button', { name: 'Alpha, 12% of context used' })).toBeVisible();
-    expect(api.threads.getContextUsage).toHaveBeenLastCalledWith(THREAD_ID, 'a1', {
-      applySummary: 'force',
-    });
+    expect(api.threads.getContextUsage).toHaveBeenLastCalledWith(THREAD_ID, 'a1');
     expect(screen.getByRole('button', { name: 'Beta, 80% of context used' })).toBeInTheDocument();
   });
 
@@ -471,7 +469,7 @@ describe('"Remove from thread"', () => {
     expect(screen.getByRole('button', { name: 'Add an agent' })).toHaveFocus();
   });
 
-  it('is absent where the thread’s agents are fixed (a DM)', async () => {
+  it('is absent where the thread’s agents are fixed (a home thread)', async () => {
     const user = userEvent.setup();
     render(<ThreadAvatars threadId={THREAD_ID} canAdd={false} canRemove={false} />);
     await user.click(await avatar('Alpha'));

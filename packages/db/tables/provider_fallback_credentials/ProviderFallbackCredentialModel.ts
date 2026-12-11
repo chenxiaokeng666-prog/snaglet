@@ -69,15 +69,6 @@ class ProviderFallbackCredentialModelClass extends Model<ProviderFallbackCredent
     );
     return rows.length > 0;
   }
-
-  /** Remove all fallback credentials for a provider. */
-  async removeAllForProvider(providerId: string): Promise<number> {
-    const rows = await this.query(
-      `DELETE FROM provider_fallback_credentials WHERE provider_id = $1 RETURNING id`,
-      [providerId]
-    );
-    return rows.length;
-  }
 }
 
 export const ProviderFallbackCredentials = new ProviderFallbackCredentialModelClass();

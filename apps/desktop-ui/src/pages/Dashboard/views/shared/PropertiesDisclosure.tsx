@@ -18,8 +18,6 @@ interface PropertiesDisclosureProps {
   children: ReactNode;
   /** Pane-specific body styling without duplicating the panel chrome. */
   bodyClassName?: string;
-  /** Pane-specific section styling without duplicating the panel structure. */
-  sectionClassName?: string;
   /**
    * Adds the standard pane inset used by container, document, and media views.
    * Embedded disclosures can opt out when their parent already owns spacing.
@@ -47,7 +45,6 @@ export const PropertiesDisclosure: FC<PropertiesDisclosureProps> = ({
   header,
   children,
   bodyClassName,
-  sectionClassName,
   inset = true,
   overlay = true,
 }) => {
@@ -55,9 +52,7 @@ export const PropertiesDisclosure: FC<PropertiesDisclosureProps> = ({
   const overlayMaxHeight = useOverlayFillHeight(bodyRef, expanded && overlay);
   const section = (
     <section
-      className={[styles.section, overlay ? styles.overlayAnchor : '', sectionClassName ?? '']
-        .filter(Boolean)
-        .join(' ')}
+      className={[styles.section, overlay ? styles.overlayAnchor : ''].filter(Boolean).join(' ')}
       aria-label={ariaLabel}
     >
       <PropertiesDisclosureHeader expanded={expanded} onToggle={onToggle} label={label}>

@@ -2,12 +2,12 @@ import { useEffect, useState, type FC } from 'react';
 import { threadsApi } from '@desktop/utils/api';
 import { getErrorMessage } from '@snaglet/shared/utils';
 import { ChatView } from './ChatView';
-import { DmView } from './DmView';
+import { HomeThreadView } from './HomeThreadView';
 import type { DetailSelection } from '../selection/types';
 import { useClaimOpenInSidebar } from '../chrome/PaneChrome/openInSidebar';
 
 type ThreadSelection = Extract<NonNullable<DetailSelection>, { kind: 'thread' }>;
-type ThreadKind = 'chat' | 'dm';
+type ThreadKind = 'chat' | 'home';
 
 /** A thread's kind never changes, so one read per thread per session is enough. */
 const knownKinds = new Map<string, ThreadKind>();
@@ -25,7 +25,7 @@ function useThreadKind(threadId: string): ThreadKind | null {
     let canceled = false;
     threadsApi.get(threadId).then(
       (thread) => {
-        const next: ThreadKind = thread.kind === 'dm' ? 'dm' : 'chat';
+        const next: ThreadKind = thread.kind === 'home' ? 'home' : 'chat';
         knownKinds.set(threadId, next);
         if (!canceled) setKind(next);
       },
@@ -50,13 +50,14 @@ interface ThreadPaneProps {
 
 /**
  * ThreadPane — what a `thread` pane selection renders: the chat view, or the
- * DM reading pane for a DM thread.
+ * home thread view for an agent's home thread.
  *
  * Every way of opening a thread by id lands here (the notification bell,
  * thread chips, an agent's navigate_pane, restored layouts), so this is the
- * one place a DM thread is told apart. A selection carrying a workspace-tree
- * node shows the chat view at once (DM threads are never in the tree); one
- * without waits for the thread's kind, so a DM never flashes the chat view.
+ * one place a home thread is told apart. A selection carrying a workspace-tree
+ * node shows the chat view at once (home threads are never in the tree); one
+ * without waits for the thread's kind, so a home thread never flashes the chat
+ * view.
  */
 export const ThreadPane: FC<ThreadPaneProps> = ({ selection, onReplaceSelection, onClosePane }) => {
   const kind = useThreadKind(selection.thread_id);
@@ -66,9 +67,9 @@ export const ThreadPane: FC<ThreadPaneProps> = ({ selection, onReplaceSelection,
   // ChatView's settings panel.
   useClaimOpenInSidebar(kind === null && !selection.node);
 
-  if (kind === 'dm') {
+  if (kind === 'home') {
     return (
-      <DmView
+      <HomeThreadView
         key={selection.thread_id}
         threadId={selection.thread_id}
         title={title}

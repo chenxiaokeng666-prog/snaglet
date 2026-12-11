@@ -2,7 +2,8 @@
  * ThreadModel — model for the `public.threads` table.
  *
  * `parent_thread_id` marks a hidden subagent helper thread. `kind` is 'chat'
- * or 'dm'; a DM carries `dm_pair_key` (set iff kind = 'dm', unique).
+ * or 'home'; a home thread carries `home_agent_id`, the agent it belongs to
+ * (set iff kind = 'home', unique: one home thread per agent).
  */
 
 import { Model } from '../../Model';
@@ -13,7 +14,7 @@ import { PlacementEvents } from '../placementEvents';
 import { Projects } from '../projects';
 import { visibleThreadRowSql } from './visibility';
 import { AppError } from '@snaglet/shared/utils';
-import { ErrorCode } from '@snaglet/shared/types';
+import { ErrorCode, type HomeThreadSummary } from '@snaglet/shared/types';
 import { NODE_KIND } from '@snaglet/shared/constants';
 
 /**
@@ -90,10 +91,10 @@ export interface ThreadRow {
    * a slot in a project's list.
    */
   parentThreadId: string | null;
-  /** 'dm' marks a direct-message thread between two members; every other thread is 'chat'. */
-  kind: 'chat' | 'dm';
-  /** Sorted `memberA:memberB` (members.id) of a DM's two members; set iff kind = 'dm'. */
-  dmPairKey: string | null;
+  /** 'home' marks an agent's home thread; every other thread is 'chat'. */
+  kind: 'chat' | 'home';
+  /** The agent whose home thread this is; set iff kind = 'home'. */
+  homeAgentId: string | null;
 }
 
 const DISPATCH_MODES: ReadonlyArray<string> = ['all', 'mentioned'];
@@ -124,9 +125,9 @@ export interface CreateThreadInput {
    * It keeps `projectId` for its project folder but takes no list slot.
    */
   parentThreadId?: string | null;
-  /** 'dm' creates a direct-message thread; it requires `dmPairKey`, and a chat thread forbids it. */
-  kind?: 'chat' | 'dm';
-  dmPairKey?: string | null;
+  /** 'home' creates an agent's home thread; it requires `homeAgentId`, and a chat thread forbids it. */
+  kind?: 'chat' | 'home';
+  homeAgentId?: string | null;
   /** Threads have no folder placement — refused at compile time and at runtime. */
   containerId?: never;
   /** A new thread always starts at the top of its list (slot 0). */
@@ -139,7 +140,7 @@ export interface CreateThreadInput {
    * row is inserted with no slot opened; the caller owns the transaction and
    * must call `openSlot(projectId, 0, tx, id)` itself at the end, keeping the
    * sibling lock short. Only valid with a caller-supplied `runner`; ignored
-   * for a helper/DM thread, which takes no slot anyway.
+   * for a helper or home thread, which takes no slot anyway.
    */
   deferListSlot?: boolean;
 }
@@ -217,7 +218,7 @@ class ThreadModel extends Model<ThreadRow, CreateThreadInput, UpdateThreadInput>
         dispatchMode: 'dispatch_mode',
         threadSystemPrompt: 'thread_system_prompt',
         parentThreadId: 'parent_thread_id',
-        dmPairKey: 'dm_pair_key',
+        homeAgentId: 'home_agent_id',
       },
     });
   }
@@ -249,7 +250,7 @@ class ThreadModel extends Model<ThreadRow, CreateThreadInput, UpdateThreadInput>
         n.archived_at   AS "archivedAt",
         t.parent_thread_id AS "parentThreadId",
         t.kind          AS "kind",
-        t.dm_pair_key   AS "dmPairKey"
+        t.home_agent_id AS "homeAgentId"
       FROM ${this.qualifiedTable} t
       JOIN ${quoteIdentifier(this.schema)}.${quoteIdentifier('nodes')} n ON n.id = t.id
     `.trim();
@@ -258,7 +259,7 @@ class ThreadModel extends Model<ThreadRow, CreateThreadInput, UpdateThreadInput>
   /**
    * Insert a new thread row, flat or scoped to `projectId`, at the top of
    * that list: it takes slot 0 and every live thread already there shifts
-   * down by one (a helper or DM thread, which no list shows, takes no slot).
+   * down by one (a helper or home thread, which no list shows, takes no slot).
    * The scope target is checked first (`Projects.assertProjectContainer`); a
    * folder placement or an explicit sort order is refused.
    */
@@ -272,7 +273,7 @@ class ThreadModel extends Model<ThreadRow, CreateThreadInput, UpdateThreadInput>
       threadSystemPrompt = null,
       parentThreadId = null,
       kind = 'chat',
-      dmPairKey = null,
+      homeAgentId = null,
       deferListSlot = false,
     } = input;
 
@@ -287,14 +288,14 @@ class ThreadModel extends Model<ThreadRow, CreateThreadInput, UpdateThreadInput>
         `Thread ${id} takes no sort order on create: a new thread always starts at the top of its list`
       );
     }
-    if (kind !== 'chat' && kind !== 'dm') {
-      throw nodeInputError(`kind must be one of chat|dm`);
+    if (kind !== 'chat' && kind !== 'home') {
+      throw nodeInputError(`kind must be one of chat|home`);
     }
-    if (kind === 'dm' && !dmPairKey) {
-      throw nodeInputError(`Thread ${id} is a dm and needs a dmPairKey`);
+    if (kind === 'home' && !homeAgentId) {
+      throw nodeInputError(`Thread ${id} is a home thread and needs a homeAgentId`);
     }
-    if (kind === 'chat' && dmPairKey) {
-      throw nodeInputError(`Thread ${id} is a chat and takes no dmPairKey`);
+    if (kind === 'chat' && homeAgentId) {
+      throw nodeInputError(`Thread ${id} is a chat and takes no homeAgentId`);
     }
     if (!DISPATCH_MODES.includes(dispatchMode)) {
       throw nodeInputError(`dispatchMode must be one of ${DISPATCH_MODES.join('|')}`);
@@ -314,9 +315,9 @@ class ThreadModel extends Model<ThreadRow, CreateThreadInput, UpdateThreadInput>
           [projectId, id]
         );
       }
-      // Helper and DM threads are not in any list, so they must not shift the
-      // visible threads' positions (nor lock every flat thread's row: DM
-      // creates race on purpose, see DmService.findOrCreate). `deferListSlot`
+      // Helper and home threads are not in any list, so they must not shift
+      // the visible threads' positions (nor lock every flat thread's row).
+      // `deferListSlot`
       // lets a long-transaction caller (the fork) open the slot itself at the
       // end so the sibling-row lock is not held across the whole copy.
       if (parentThreadId === null && kind === 'chat' && !deferListSlot) {
@@ -325,7 +326,7 @@ class ThreadModel extends Model<ThreadRow, CreateThreadInput, UpdateThreadInput>
       await tx.query(
         `INSERT INTO ${this.qualifiedTable}
            (id, title, dispatch_mode, max_agent_dispatches, thread_system_prompt, parent_thread_id,
-            kind, dm_pair_key)
+            kind, home_agent_id)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
         [
           id,
@@ -335,7 +336,7 @@ class ThreadModel extends Model<ThreadRow, CreateThreadInput, UpdateThreadInput>
           threadSystemPrompt,
           parentThreadId,
           kind,
-          dmPairKey,
+          homeAgentId,
         ]
       );
     };
@@ -360,40 +361,52 @@ class ThreadModel extends Model<ThreadRow, CreateThreadInput, UpdateThreadInput>
     return (rows[0] as ThreadRow) ?? null;
   }
 
-  /** The DM thread of a member pair, by its sorted `dm_pair_key`; null when none yet. */
-  async findByDmPairKey(dmPairKey: string, runner?: NodeRunner): Promise<ThreadRow | null> {
+  /** An agent's home thread; null when it has none (a helper, the ghost, a deleted agent). */
+  async findHomeThread(agentId: string, runner?: NodeRunner): Promise<ThreadRow | null> {
     const { rows } = await (runner ?? this.pool).query(
-      `${this.threadSelect} WHERE t.dm_pair_key = $1`,
-      [dmPairKey]
+      `${this.threadSelect} WHERE t.home_agent_id = $1`,
+      [agentId]
     );
     return (rows[0] as ThreadRow) ?? null;
   }
 
-  /** Ids of every DM thread an agent is a participant of, so they can go with the agent. */
-  async listDmIdsForAgent(agentId: string, runner?: NodeRunner): Promise<string[]> {
-    const { rows } = await (runner ?? this.pool).query<{ id: string }>(
-      `SELECT t.id FROM ${this.qualifiedTable} t
-         JOIN public.thread_participants tp ON tp.thread_id = t.id
-         JOIN public.members m ON m.id = tp.member_id
-        WHERE t.kind = 'dm' AND m.agent_id = $1
-        ORDER BY t.id`,
-      [agentId]
+  /**
+   * An agent's home thread as `userId` sees it, with that user's unread count:
+   * messages from anyone else newer than the user's read cursor. Null when the
+   * agent has no home thread.
+   */
+  async findHomeSummary(agentId: string, userId: string): Promise<HomeThreadSummary | null> {
+    const { rows } = await this.pool.query<HomeThreadSummary>(
+      `SELECT t.id,
+              COALESCE(t.title, '') AS title,
+              t.home_agent_id AS "agentId",
+              t.last_message_at AS "lastMessageAt",
+              (SELECT count(*)::int
+                 FROM public.messages m
+                WHERE m.thread_id = t.id
+                  AND m.message_type IN ('message', 'question')
+                  AND (m.agent_id IS NOT NULL OR m.user_id IS NOT NULL)
+                  AND m.user_id IS DISTINCT FROM $2
+                  AND m.created_at > COALESCE(
+                        (SELECT tp.last_read_at
+                           FROM public.thread_participants tp
+                           JOIN public.members me ON me.id = tp.member_id
+                          WHERE tp.thread_id = t.id AND me.user_id = $2),
+                        '-infinity'::timestamptz)
+              ) AS unread
+         FROM ${this.qualifiedTable} t
+        WHERE t.home_agent_id = $1`,
+      [agentId, userId]
     );
-    return rows.map((r) => r.id);
+    return rows[0] ?? null;
   }
 
-  /**
-   * The home threads among `ids`, sorted: a home thread is the user's DM with
-   * an agent, a `kind = 'dm'` thread with a user member. An agent-to-agent DM
-   * has none. The same rule the fork (`forkHomeThread`) and the UI apply.
-   */
+  /** The home threads among `ids` (`kind = 'home'`), sorted. */
   async listHomeThreadIds(ids: readonly string[], runner?: NodeRunner): Promise<string[]> {
     if (ids.length === 0) return [];
     const { rows } = await (runner ?? this.pool).query<{ id: string }>(
-      `SELECT DISTINCT t.id FROM ${this.qualifiedTable} t
-         JOIN public.thread_participants tp ON tp.thread_id = t.id
-         JOIN public.members m ON m.id = tp.member_id
-        WHERE t.id = ANY($1::text[]) AND t.kind = 'dm' AND m.kind = 'user'
+      `SELECT t.id FROM ${this.qualifiedTable} t
+        WHERE t.id = ANY($1::text[]) AND t.kind = 'home'
         ORDER BY t.id`,
       [[...ids]]
     );

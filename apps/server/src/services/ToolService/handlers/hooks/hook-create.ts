@@ -78,7 +78,7 @@ const tool: ToolHandler = async (input) => {
   const events = parseEvents(input.events);
 
   const dir = hooksDir();
-  // Idempotent: guarantees tsconfig.json + the vendored @snaglet/sdk types sit
+  // Idempotent: guarantees tsconfig.json + the @snaglet/sdk type declarations sit
   // beside the file, so the agent can iterate on it with file_edit against
   // the full SDK surface.
   await ensureHookAuthoringSupport(dir, sdkTypesDir(dir));

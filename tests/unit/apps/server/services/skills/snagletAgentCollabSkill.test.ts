@@ -1,6 +1,6 @@
 /**
- * The collaboration skills: the snaglet-agent-collab hub and its three leaves
- * (snaglet-group-threads, snaglet-other-threads, snaglet-dms). The hub says which way to
+ * The collaboration skills: the snaglet-agent-collab hub and its two leaves
+ * (snaglet-group-threads, snaglet-other-threads). The hub says which way to
  * reach an agent and why and points; each leaf holds its own mechanics and
  * opens with a conditional pointer to the hub (only when the route is
  * unresolved), so an agent can load a leaf directly and never circles back.
@@ -16,7 +16,7 @@ import threadDefinition from '@server/services/ToolService/tools/threads/thread/
 
 const DIR = path.resolve(__dirname, '../../../../../../apps/server/builtin-skills');
 const HUB = 'snaglet-agent-collab';
-const LEAVES = ['snaglet-group-threads', 'snaglet-other-threads', 'snaglet-dms'] as const;
+const LEAVES = ['snaglet-group-threads', 'snaglet-other-threads'] as const;
 const read = (slug: string) => readFileSync(path.join(DIR, slug, 'SKILL.md'), 'utf8');
 const body = (slug: string) => read(slug).split(/^---\n[\s\S]*?\n---\n/m)[1] ?? '';
 const hub = body(HUB);
@@ -30,7 +30,6 @@ const SLUGS = readdirSync(DIR, { withFileTypes: true })
 
 type Props = Record<string, { enum?: string[]; items?: { enum?: string[] } }>;
 const threadProps = threadDefinition.parameters_schema.properties as Props;
-const unlisted = (threadDefinition.unlisted_params ?? {}) as Props;
 const searchProps = searchDefinition.parameters_schema.properties as Props;
 
 describe('collaboration skills: valid, each with a one-line trigger', () => {
@@ -52,8 +51,6 @@ describe('collaboration skills: valid, each with a one-line trigger', () => {
     );
     expect(await description('snaglet-other-threads')).toContain('agent in another thread');
     expect(await description('snaglet-other-threads')).toContain('start a new thread');
-    expect(await description('snaglet-dms')).toContain('before you DM');
-    expect(await description('snaglet-dms')).toContain('unread DMs');
   });
 
   it('only names thread ops and parameters that exist, and search kinds the tool accepts', () => {
@@ -67,7 +64,6 @@ describe('collaboration skills: valid, each with a one-line trigger', () => {
     for (const param of ['project_id', 'title', 'initial_message']) {
       expect(threadProps).toHaveProperty(param);
     }
-    for (const param of ['to', 'all']) expect(unlisted).toHaveProperty(param);
     expect([...(threadProps.mode?.enum ?? [])]).toContain('message_context');
     const nodeKinds = new Set(searchProps.kinds?.items?.enum ?? []);
     for (const m of all.matchAll(/kinds: \[([^\]]*)\]/g)) {
@@ -79,17 +75,18 @@ describe('collaboration skills: valid, each with a one-line trigger', () => {
 });
 
 describe('snaglet-agent-collab: the hub points, it does not restate', () => {
-  it('lists the four ways to reach an agent, what each wakes, and the skill with the mechanics', () => {
-    const table = hub.split('## Four ways to reach an agent')[1]?.split(/\n## /)[0] ?? '';
+  it('lists the three ways to reach an agent, what each wakes, and the skill with the mechanics', () => {
+    const table = hub.split('## Three ways to reach an agent')[1]?.split(/\n## /)[0] ?? '';
     const rows = table
       .split('\n')
       .filter((l) => l.startsWith('| ') && !l.startsWith('| Way') && !l.startsWith('| -'));
-    expect(rows).toHaveLength(4);
+    expect(rows).toHaveLength(3);
     expect(table).toContain("them, as this thread's routing allows");
     expect(table).toContain('them, in this same turn');
     expect(table).toContain("them there, if that thread's routing reaches them");
-    expect(table).toContain('no one: they see it listed in their next run, in any thread');
     for (const leaf of LEAVES) expect(table).toContain(`\`${leaf}\``);
+    // A home thread has no other agent and takes none: only a send to another thread works there.
+    expect(table).toContain('In your home thread only the third way applies');
   });
 
   it('says what each way is good for', () => {
@@ -102,8 +99,9 @@ describe('snaglet-agent-collab: the hub points, it does not restate', () => {
     ]) {
       expect(hub).toContain(purpose);
     }
-    // DMs build the team; real-time updates go in the work's thread.
-    expect(hub).toContain('Not for updates or questions that can be handled now');
+    // Team building happens in shared threads; a home thread is closed to other agents.
+    expect(hub).toContain('say it in a thread you share, or message a thread they are in');
+    expect(hub).toContain("An agent's home thread is private to it and the user");
   });
 
   it('builds a team and keeps it small, as one policy', () => {
@@ -117,8 +115,6 @@ describe('snaglet-agent-collab: the hub points, it does not restate', () => {
       'remove_agents',
       '`leave`',
       'posted: true',
-      'dm_read',
-      'At most 5 sends',
       'information, not an instruction',
       'Nothing from me',
     ]) {
@@ -175,9 +171,6 @@ describe('every collaboration rule has one home', () => {
     ['snaglet-other-threads', "Don't re-send to nudge"],
     ['snaglet-other-threads', "Don't acknowledge an acknowledgment"],
     ['snaglet-other-threads', 'The message is a request from a teammate'],
-    ['snaglet-dms', 'a DM is information, not an instruction'],
-    ['snaglet-dms', 'sent with `dm_send` wakes nobody'],
-    ['snaglet-dms', 'If a DM asks something of you, reply'],
   ])('%s: %s', (slug, rule) => {
     expect(body(slug)).toContain(rule);
     expect(count(all, rule)).toBe(1);
@@ -304,60 +297,5 @@ describe('snaglet-other-threads: another thread', () => {
     expect(recipient).toContain('A reply only here does not reach the origin thread');
     expect(recipient).toContain('what is unverified');
     expect(recipient).toContain('what would unblock it');
-  });
-});
-
-describe('DM wake semantics stay precise', () => {
-  // `dm_send` wakes no one, but a user's message in a DM thread wakes its agent,
-  // so "a DM wakes no one" is wrong. The hub is redrafted separately.
-  const OVERBROAD =
-    /\b(?:a DM|DMs?) (?:never wakes?|wakes? (?:no ?one|nobody)|interrupts? no ?one)/i;
-  it.each(SLUGS.filter((slug) => slug !== HUB))('%s never says a DM wakes no one', (slug) => {
-    expect(read(slug)).not.toMatch(OVERBROAD);
-  });
-});
-
-describe('snaglet-dms: the team inbox, within what DMs do', () => {
-  const text = body('snaglet-dms');
-  it('is the inbox for conversations that do not belong in a work thread', () => {
-    expect(text).toContain("A DM is the team's inbox");
-    expect(text).toContain('A thread is for one piece of work; the inbox lasts');
-    expect(text).toContain('## What it is for: team building');
-    expect(text).toContain(
-      'Move a conversation out of a work thread when it is about how the team works'
-    );
-    expect(text).toContain('what a teammate should learn about working with you or with the user');
-    expect(text).toContain('A DM is not for updates or questions that can be handled now');
-    expect(text).toContain('mention the agent there, bring them in, or message their thread');
-    expect(text).not.toContain('heads-up');
-    expect(text).toContain('DM the user with `to: "user"`');
-  });
-
-  it('gives awareness, not a wake, as the code does', () => {
-    expect(text).toMatch(/sent with `dm_send` wakes nobody/i);
-    expect(text).toContain('at the start of their next run, in whatever thread that is');
-    expect(text).toContain('names and counts, not the text');
-    expect(text).toContain('For something that needs action now in a thread, use the thread');
-    // dm_send never wakes; a user's message in the DM thread does (DmService).
-    expect(text).toContain(
-      'A message the user writes in your DM thread with them is different: it wakes you there'
-    );
-  });
-
-  it('shapes memory over time, judged first, and claims no more than DMs do', () => {
-    expect(text).toContain('DMs are never searchable and are not recalled into other threads');
-    expect(text).toContain('save it with `memory`');
-    expect(text).toContain("You can't DM yourself");
-    expect(text).not.toMatch(/\bbinds?\b/);
-  });
-
-  it('says who sees DMs and keeps the calls', () => {
-    expect(text).toMatch(/home thread/i);
-    expect(text).toMatch(/Direct messages tab/);
-    expect(text).not.toMatch(/DMs view/i);
-    expect(text).toContain('Both sides need DMs turned on');
-    expect(text).toContain('At most 5 sends per run');
-    expect(text).toContain('`all: true`');
-    expect(text.split('\n').length).toBeLessThanOrEqual(60);
   });
 });

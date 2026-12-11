@@ -194,7 +194,7 @@ describe('cross-site refusal on sensitive routes', () => {
 
   test('machine-control routes are sensitive; lookalikes are not', () => {
     expect(isSensitiveApiPath('/api/computer/stop')).toBe(true);
-    expect(isSensitiveApiPath('/api/computer/demo')).toBe(true);
+    expect(isSensitiveApiPath('/api/computer/approval')).toBe(true);
     expect(isSensitiveApiPath('/api/browser/open')).toBe(true);
     expect(isSensitiveApiPath('/api/computers')).toBe(false);
   });

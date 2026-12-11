@@ -1,5 +1,5 @@
 /**
- * `snaglet.tables.read` in the vendored `@snaglet/sdk` runtime that hooks and workspace
+ * `snaglet.tables.read` in the `@snaglet/sdk` runtime that hooks and workspace
  * tools are built against: it runs `table` with op read through
  * /api/tools/execute and hands back `{ rows, fields, text }`, where `text` is
  * the tool's unchanged output. A text-only read has empty rows and fields; a
@@ -47,7 +47,7 @@ afterEach(() => {
   delete process.env.SNAGLET_TOOL_CONTEXT_JSON;
 });
 
-describe('vendored snaglet.tables.read', () => {
+describe('SDK runtime snaglet.tables.read', () => {
   it('reads through the table tool and returns rows, fields and the same text', async () => {
     const fetchImpl = respondWith({
       success: true,

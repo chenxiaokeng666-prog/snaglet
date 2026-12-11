@@ -7,16 +7,13 @@
  */
 
 import { createHash } from 'node:crypto';
-import { readFile, readdir, rm, rmdir } from 'node:fs/promises';
-import path from 'node:path';
-import { safeJsonParse } from '@snaglet/shared/utils';
 import type { HookEventMap } from '@server/services/HookService';
 
 /** Bare import specifier user tools use: `import snaglet from '@snaglet/sdk'`. */
 export const SDK_SPECIFIER = '@snaglet/sdk';
 
 /**
- * The author-facing hook events, as this server vendors them.
+ * The author-facing hook events.
  *
  * MIRRORS the published contract in `packages/snaglet-sdk/src/index.ts`. It is a
  * mirror, not the single source — the SDK package ships to external authors
@@ -24,7 +21,7 @@ export const SDK_SPECIFIER = '@snaglet/sdk';
  * `tests/unit/apps/server/services/tools/hookEventContract.test.ts` rather
  * than by the type system.
  *
- * Within the server this IS the one binding: it produces the vendored runtime
+ * Within the server this IS the one binding: it produces the SDK runtime
  * text below (so the compiled `@snaglet/sdk` a hook imports cannot disagree with
  * it) and backs `hook(op:create)`'s parameter enum.
  *
@@ -188,44 +185,6 @@ export default snaglet;
 
 /** Changes whenever the embedded runtime changes; recorded beside each bundle. */
 export const SDK_RUNTIME_HASH = createHash('sha256').update(SDK_RUNTIME_SOURCE).digest('hex');
-
-/** Remove only the exact SDK copy older Snaglet builds vendored; never touch other dependencies. */
-export async function removeLegacySdkCopy(authorDir: string): Promise<void> {
-  const sdkDir = path.join(authorDir, 'node_modules', '@snaglet', 'sdk');
-  try {
-    const [entries, manifest] = await Promise.all([
-      readdir(sdkDir),
-      readFile(path.join(sdkDir, 'package.json'), 'utf-8'),
-    ]);
-    const parsed = safeJsonParse<{
-      name?: unknown;
-      version?: unknown;
-      main?: unknown;
-      types?: unknown;
-    }>(manifest, {});
-    if (
-      entries.sort().join(',') !== 'index.d.ts,index.js,package.json' ||
-      parsed.name !== '@snaglet/sdk' ||
-      parsed.version !== '1.0.0' ||
-      parsed.main !== 'index.js' ||
-      parsed.types !== 'index.d.ts'
-    )
-      return;
-    await rm(sdkDir, { recursive: true, force: true });
-    for (const candidate of [
-      path.join(authorDir, 'node_modules', '@snaglet'),
-      path.join(authorDir, 'node_modules'),
-    ]) {
-      try {
-        if ((await readdir(candidate)).length === 0) await rmdir(candidate);
-      } catch {
-        // Non-empty or already absent: preserve it.
-      }
-    }
-  } catch {
-    // Not a Snaglet-generated SDK copy.
-  }
-}
 
 /** One shared declaration file supports editors under `<SNAGLET_HOME>/hooks`. */
 export const SDK_TYPE_DECLARATIONS = `

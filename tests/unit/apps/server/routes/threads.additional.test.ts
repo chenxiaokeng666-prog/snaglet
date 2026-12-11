@@ -63,9 +63,7 @@ jest.mock('@snaglet/db/tables/thread_participants', () => ({
     removeById: (...args: unknown[]) => mockRemoveThreadParticipant(...args),
     updateModel: (...args: unknown[]) => mockUpdateThreadParticipantModel(...args),
     updateOverrides: (...args: unknown[]) => mockUpdateThreadParticipantOverrides(...args),
-    hasPrincipal: jest.fn(),
     markRead: jest.fn(),
-    listInboxByPrincipal: jest.fn(),
   },
 }));
 
@@ -564,20 +562,20 @@ describe('Threads Routes (additional coverage)', () => {
       expect(mockEmitDispatchModeChangedEvent).not.toHaveBeenCalled();
     });
 
-    it('refuses a routing change on a DM / home thread, which has no routing', async () => {
-      mockFindThreadById.mockResolvedValue(makeThread({ kind: 'dm', dispatchMode: 'mentioned' }));
+    it('refuses a routing change on a home thread, which has no routing', async () => {
+      mockFindThreadById.mockResolvedValue(makeThread({ kind: 'home', dispatchMode: 'mentioned' }));
 
       const res = await request(app).patch('/api/threads/thread-1').send({ dispatch_mode: 'all' });
 
       expect(res.status).toBe(400);
-      expect(JSON.stringify(res.body)).toContain('a DM or home thread has no routing');
+      expect(JSON.stringify(res.body)).toContain('a home thread has no routing');
       expect(mockUpdateThreadSettings).not.toHaveBeenCalled();
       expect(mockEmitDispatchModeChangedEvent).not.toHaveBeenCalled();
     });
 
-    it('still changes other settings on a DM / home thread', async () => {
-      mockFindThreadById.mockResolvedValue(makeThread({ kind: 'dm', maxWaves: null }));
-      mockUpdateThreadSettings.mockResolvedValue(makeThread({ kind: 'dm', maxWaves: 3 }));
+    it('still changes other settings on a home thread', async () => {
+      mockFindThreadById.mockResolvedValue(makeThread({ kind: 'home', maxWaves: null }));
+      mockUpdateThreadSettings.mockResolvedValue(makeThread({ kind: 'home', maxWaves: 3 }));
 
       const res = await request(app).patch('/api/threads/thread-1').send({ max_waves: 3 });
 

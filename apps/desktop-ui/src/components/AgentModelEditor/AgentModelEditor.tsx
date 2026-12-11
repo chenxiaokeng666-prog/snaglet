@@ -40,12 +40,6 @@ interface AgentModelEditorProps {
    *  fields cannot be cleared back to null — there is no upstream default
    *  to inherit from. */
   allowNull?: boolean;
-  /** Optional label shown in the editor header (e.g. "Thread override",
-   *  "Agent default"). Defaults to no label. */
-  headerLabel?: string;
-  /** Optional slot rendered next to the header label (e.g. an "OVERRIDE"
-   *  tag in the thread case). */
-  headerSlot?: React.ReactNode;
   /** Optional empty-option label for the provider select. Defaults to
    *  "— inherit —" when allowNull, otherwise hidden. */
   emptyOptionLabel?: string;
@@ -78,8 +72,6 @@ export const AgentModelEditor: FC<AgentModelEditorProps> = ({
   fallback,
   onSave,
   allowNull = false,
-  headerLabel,
-  headerSlot,
   emptyOptionLabel,
   showFallbackToggle: _showFallbackToggle = false,
   compact,
@@ -286,13 +278,6 @@ export const AgentModelEditor: FC<AgentModelEditorProps> = ({
       aria-label={compact?.label}
       data-quiet={compact?.quiet || undefined}
     >
-      {(headerLabel || headerSlot) && (
-        <div className={styles.modelEditorHeader}>
-          {headerLabel && <span className={styles.modelEditorHeaderLabel}>{headerLabel}</span>}
-          {headerSlot}
-        </div>
-      )}
-
       <div className={styles.modelEditorGrid}>
         <label className={fieldClass}>
           <span className={labelClass}>Provider</span>

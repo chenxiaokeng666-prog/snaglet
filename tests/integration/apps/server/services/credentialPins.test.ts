@@ -287,7 +287,7 @@ describe('credential pins (real DB)', () => {
     if (resolution.ok) throw new Error('expected a failed resolution');
 
     const halt = await haltOnSummaryFailure(
-      { status: 'skipped', reason: resolution.reason, detail: resolution.detail },
+      { ok: false, reason: resolution.reason, detail: resolution.detail },
       { threadId: THREAD_ID, agentId: AGENT_ID, agentName: PREFIX }
     );
     expect(halt).not.toBeNull();

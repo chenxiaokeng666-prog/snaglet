@@ -15,7 +15,7 @@ One page per part of Snaglet. Each covers how to use it and how it is built.
 
 | Part                        | Page                                     | In short                                                      |
 | --------------------------- | ---------------------------------------- | ------------------------------------------------------------- |
-| Threads and direct messages | [Threads](docs/threads.md)               | Talk with one agent or several; agents mention each other     |
+| Threads and home threads    | [Threads](docs/threads.md)               | Talk with one agent or several; agents mention each other     |
 | Docs                        | [Docs](docs/docs.md)                     | Markdown docs with saved versions, links and chips            |
 | Tables                      | [Tables](docs/tables.md)                 | Tables you design: grid and board views, relations, repeats   |
 | Calendars and reminders     | [Calendars](docs/calendars.md)           | Events, table dates and reminders on one timeline             |

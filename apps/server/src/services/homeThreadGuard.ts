@@ -1,10 +1,9 @@
 /**
- * homeThreadGuard — the home thread (the user's DM with an agent, see
- * `Threads.listHomeThreadIds`) is never deleted or archived. Its messages go
- * with Clear instead. Every full thread delete runs through
- * `withThreadExecutionPurge`, which calls this before deleting anything; the
- * agent delete is the one caller that opts out, because a DM is meaningless
- * once one of its two parties is gone.
+ * homeThreadGuard — a home thread (`threads.kind = 'home'`) is never deleted
+ * or archived. Its messages go with Clear instead. Every full thread delete
+ * runs through `withThreadExecutionPurge`, which calls this before deleting
+ * anything; the agent delete is the one caller that opts out, because a home
+ * thread goes with its agent.
  */
 
 import type { NodeRunner } from '@snaglet/db/tables/nodes';

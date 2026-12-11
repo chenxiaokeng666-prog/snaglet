@@ -21,7 +21,8 @@ which teammates can't read. Knowledge to share belongs in a doc.
 Long threads are folded: older turns become a summary so the model can keep going.
 
 - An agent's avatar above the composer: **Summaries** is a timeline of its summaries in the thread,
-  newest first, and **Open full summary** shows one whole. **Compact** folds right away. **Compact all** under **History** in thread settings does every agent.
+  newest first, and **Open full summary** shows one whole. **Compact** folds right away: the
+  agent's next turn starts from the new summary, and memories are saved from the folded turns.
 - The **Summary model** (agent page **Overview**, or per thread on the agent's avatar) writes summaries. By
   default the agent's own model does.
 - An agent new to a thread sees only the newest history that fits 30% of its context window, never
@@ -45,20 +46,22 @@ Paths are relative to `apps/server/src/services/` unless they start with `apps/`
   query names.
 - The `search` tool returns the same memories: never another agent's, never a proposal
   (`ToolService/handlers/search/workspaceSearch/memoryScope.ts`).
-- History compaction: past the fold threshold,
-  `SocketService/handlers/chatPhases/historyCompactor.ts` summarizes the oldest whole turns into a
-  compaction record that later turns replay from.
+- Compaction: `compaction/compactionService.ts` is the only thing that writes a summary. It
+  summarizes the oldest whole turns into a compaction record that later turns replay from, embeds
+  it for search, and mines the folded turns for memories. A turn past the fold threshold calls it
+  through `SocketService/handlers/chatPhases/historyCompactor.ts`; **Compact** calls it from
+  `POST /threads/:id/compact`. One compaction runs at a time per thread and agent.
 - In-run compaction: `contextWindow/runCompaction.ts` squeezes a long run's tool exchanges into a
   short task state. It writes no `thread_summaries` row.
 - Newcomers: `SocketService/handlers/chatPhases/newcomerCut.ts`.
 - Summary model: `summary/UtilityModelResolver.ts` (thread override, agent override, agent's own
   model). Thread content never reaches a cloud provider the agent doesn't already use unless the
   user chose it. Failures: `summary/summaryHalt.ts`.
-- `COMPACT_CONVERSATIONS=false` turns off every summary path.
+- `COMPACT_CONVERSATIONS=false` turns compaction off.
 
 ### Extraction
 
-- After a summary or fold, a second utility-model call reads the same span and saves at most three
+- After a fold, a second utility-model call reads the folded span and saves at most three
   memories (`summary/memoryExtraction.ts`). Facts about the person are saved for that person,
   marked **About you**, with no approval step.
 - The person is the thread's human (`summary/threadHuman.ts`): its one human participant, or, in
@@ -71,8 +74,7 @@ Paths are relative to `apps/server/src/services/` unless they start with `apps/`
   (`user.preferences.reply-tone`), at any depth; the `memory` tool and extraction share the rule
   in `memoryKey.ts`. An extracted key with no dot gets its kind as the first segment. Saves upsert
   by owner and key, so repeat compactions refresh rather than duplicate.
-- Every compacting path calls the schedulers in `summary/scheduleCompactionMemoryExtraction.ts`,
-  never the extractor. They run it in the background, only for a written summary, once each.
+- The compaction service runs extraction in the background, once per saved fold.
 
 ## Related
 

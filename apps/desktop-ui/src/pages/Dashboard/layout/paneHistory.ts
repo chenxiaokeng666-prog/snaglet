@@ -55,8 +55,6 @@ function selectionsEqual(a: DetailSelection, b: DetailSelection): boolean {
       return b.kind === 'embeddings' && a.tab === b.tab;
     case 'table':
       return b.kind === 'table' && a.table_id === b.table_id;
-    case 'dm':
-      return b.kind === 'dm' && a.thread_id === b.thread_id;
     case 'table-draft':
       return b.kind === 'table-draft' && a.draft_id === b.draft_id;
     // The Calendar is one pane, but each view of it (Month, Week, Day, Year) is

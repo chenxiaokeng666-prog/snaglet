@@ -81,17 +81,9 @@ interface FieldPickerProps {
   calendarId: string | 'default';
   calendarTitle: string;
   onClose: () => void;
-  /** After a successful bind (before the popover closes). */
-  onBound?: () => void;
 }
 
-export function FieldPicker({
-  anchor,
-  calendarId,
-  calendarTitle,
-  onClose,
-  onBound,
-}: FieldPickerProps) {
+export function FieldPicker({ anchor, calendarId, calendarTitle, onClose }: FieldPickerProps) {
   const catalog = useTableCatalog(true);
   const { projects } = useProjectList();
   const [query, setQuery] = useState('');
@@ -145,7 +137,6 @@ export function FieldPicker({
         `Show ${table.name} · ${field.name}`
       );
       await loadCalendars();
-      onBound?.();
       onClose();
       // On the calendar undo stack (reverse binding write with revision, not table history).
       offerUndo(`Showing ${table.name} · ${field.name} on ${calendarTitle}`, {

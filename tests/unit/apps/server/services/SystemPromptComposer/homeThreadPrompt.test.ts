@@ -1,10 +1,11 @@
 /**
- * A home thread (the user's DM with one agent, `threads.kind = 'dm'`) holds
+ * A home thread (`threads.kind = 'home'`) holds
  * only the user and that agent, so its prompt says nothing about routing,
  * mention modes, @-tags or who answers: the reply goes to the user. The
  * group-thread prompt keeps all of it. Composed end to end with the real
- * built-in skill catalog and the turn-context tail a DM resolves to (no
- * routing line: resolveRunParams leaves it out for a DM, tested there).
+ * built-in skill catalog and the turn-context tail a home thread resolves to
+ * (no routing line: resolveRunParams leaves it out for a home thread, tested
+ * there).
  */
 import { readdirSync, readFileSync } from 'fs';
 import path from 'path';
@@ -65,8 +66,12 @@ beforeEach(() => {
 describe('home thread prompt', () => {
   it('has no routing, mention-mode or who-answers wording', async () => {
     const text = await prompt({
-      isDm: true,
-      runParams: { host_path: '/snaglet/host', thread_title: 'Patty ↔ Sam', thread_is_dm: 'true' },
+      isHomeThread: true,
+      runParams: {
+        host_path: '/snaglet/host',
+        thread_title: 'Patty ↔ Sam',
+        thread_is_home: 'true',
+      },
     });
     for (const pattern of ROUTING) {
       expect({ pattern: String(pattern), found: pattern.exec(text)?.[0] ?? null }).toEqual({
@@ -74,7 +79,7 @@ describe('home thread prompt', () => {
         found: null,
       });
     }
-    expect(text).toContain('This is a direct conversation between you and the user');
+    expect(text).toContain('This is your home thread, a conversation between you and the user');
     expect(text).toContain('your reply is the message and goes to them');
   });
 

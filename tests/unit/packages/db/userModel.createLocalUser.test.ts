@@ -79,6 +79,10 @@ describe('UserModel.createLocalUser', () => {
       'test_user',
     ]);
     expect(query.mock.calls[3][0]).toContain('INSERT INTO public.members');
+    // The new user joins every home thread in the same transaction.
+    expect(query.mock.calls[4][0]).toContain('INSERT INTO public.thread_participants');
+    expect(query.mock.calls[4][0]).toContain("t.kind = 'home'");
+    expect(query.mock.calls[4][1]).toEqual(['test_user']);
   });
 
   it('atomically clears active users before inserting when makeActive=true', async () => {

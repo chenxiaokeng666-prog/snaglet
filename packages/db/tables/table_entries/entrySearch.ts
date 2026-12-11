@@ -1,5 +1,5 @@
 import { transaction, type DbQueryable } from '@snaglet/db/db';
-import { quoteIdentifier } from '@snaglet/db/sql-utils';
+import { likeLiteral, quoteIdentifier } from '@snaglet/db/sql-utils';
 import { CUSTOM_TABLES_SCHEMA, ENTRY_POSITION_COLUMN } from '@snaglet/db/tables/table_catalog';
 import { TableFields } from '@snaglet/db/tables/table_fields';
 import type { TableEntryWhere, TableField } from '@snaglet/shared/types';
@@ -15,7 +15,6 @@ import {
 import { entryWhereCondition, parseEntryWhere } from './entryWhere';
 import {
   entryTermsCondition,
-  likeLiteral,
   parseEntryFilter,
   relationTargets,
   storedNameLabel,

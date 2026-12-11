@@ -5,7 +5,7 @@
  * fixture per block) by measuring what a real agent sends, so growth in any
  * part is noticed.
  *
- *   A — a plain agent in its home thread (DM): the core tools and built-in skills;
+ *   A — a plain agent in its home thread: the core tools and built-in skills;
  *       the on-demand built-ins are named in builtinToolsBlock, not sent.
  *   B — the same agent in a group thread with three other agents (the normal
  *       agent; it calls found tools through the `action` gateway).
@@ -254,7 +254,7 @@ function groupCtx(
 function cases(): Record<CaseName, Case> {
   const A = {
     ...makeCtx({ ...ALL }),
-    isDm: true,
+    isHomeThread: true,
     skillCatalog: BUILTIN_SKILLS,
   } as SystemPromptContext;
   const B = {

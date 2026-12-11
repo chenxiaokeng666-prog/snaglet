@@ -9,6 +9,7 @@
 import { Model } from '@snaglet/db/Model';
 import { transaction } from '@snaglet/db/db';
 import { Members } from '@snaglet/db/tables/members';
+import type { NodeRunner } from '@snaglet/db/tables/nodes';
 import { DEFAULT_USER_NAME } from '@snaglet/shared/constants';
 
 export interface UserRow {
@@ -165,6 +166,14 @@ class UserModelClass extends Model<UserRow, CreateUserInput, UpdateUserInput> {
     );
   }
 
+  /** Every local user's id, sorted. */
+  async listIds(runner?: NodeRunner): Promise<string[]> {
+    const { rows } = await (runner ?? this.pool).query<{ id: string }>(
+      `SELECT id FROM public.users ORDER BY id`
+    );
+    return rows.map((row) => row.id);
+  }
+
   async createLocalUser(params: CreateLocalUserParams): Promise<UserRow> {
     const name = params.name.trim();
     const id = computeUserId(name);
@@ -211,6 +220,16 @@ class UserModelClass extends Model<UserRow, CreateUserInput, UpdateUserInput> {
          VALUES ('user', $1)
          ON CONFLICT (user_id) WHERE user_id IS NOT NULL
          DO UPDATE SET updated_at = NOW()`,
+        [id]
+      );
+      // Every agent's home thread is shared by the local users.
+      await tx.query(
+        `INSERT INTO public.thread_participants (thread_id, member_id)
+         SELECT t.id, m.id
+           FROM public.threads t
+           JOIN public.members m ON m.user_id = $1
+          WHERE t.kind = 'home'
+         ON CONFLICT (thread_id, member_id) DO NOTHING`,
         [id]
       );
       return mapUserRow(row);

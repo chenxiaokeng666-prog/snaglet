@@ -27,8 +27,8 @@ export interface RemoveAgentParticipantInput {
  * - a roster bump, so a run going on in the thread stops routing mentions to
  *   them (SocketService/dispatch/liveRoster.ts).
  *
- * Returns false when the agent is not a participant. Thread-level rules (DM,
- * subagent thread, who may remove whom) stay with each caller.
+ * Returns false when the agent is not a participant. Thread-level rules (home
+ * thread, subagent thread, who may remove whom) stay with each caller.
  */
 export async function removeAgentParticipant(input: RemoveAgentParticipantInput): Promise<boolean> {
   const { threadId, agentId } = input;

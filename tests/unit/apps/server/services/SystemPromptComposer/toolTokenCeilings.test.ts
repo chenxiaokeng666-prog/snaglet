@@ -19,7 +19,7 @@ const TOOLS_DIR = path.join(REPO_ROOT, 'apps/server/src/services/ToolService/too
 
 /** Ceilings ≈ measured (chars/3.5, ceil) + 10%. */
 const CEILINGS: Record<string, number> = {
-  thread: 1061, // measured 964 — includes the DM ops, add_agents/remove_agents and leave; to/all are unlisted_params and the DM text lives in TOOL.md and the snaglet-agent-collab skill
+  thread: 1040, // measured 945 — includes add_agents/remove_agents and leave; create's system_prompt and update's thread fields are unlisted_params
   doc: 1157, // measured 1052 — transclusion read and edit mechanics, op outline, the read size limit; raw and the rarer ops' fields are unlisted_params
   search: 1382, // measured 1256 — scoping and file/code fields are unlisted_params
   table: 793, // measured 720 — includes structured reads and compact schema-op shapes; the full fields/ops are unlisted_params

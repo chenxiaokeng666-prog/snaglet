@@ -117,14 +117,14 @@ describe('thread op:delete project scope guard', () => {
   });
 });
 
-describe('thread op:delete on DM threads', () => {
+describe('thread op:delete on a home thread', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     listHomeThreadIds.mockResolvedValue([]);
   });
 
-  it("refuses the user's home thread with the same message the user gets", async () => {
-    findThreadById.mockResolvedValue({ id: 'thread-home', kind: 'dm', projectId: null });
+  it('refuses it with the same message the user gets', async () => {
+    findThreadById.mockResolvedValue({ id: 'thread-home', kind: 'home', projectId: null });
     listHomeThreadIds.mockResolvedValue(['thread-home']);
 
     await expect(threadDelete({ thread_id: 'thread-home', confirm: true })).rejects.toThrow(
@@ -133,14 +133,5 @@ describe('thread op:delete on DM threads', () => {
     expect(listHomeThreadIds).toHaveBeenCalledWith(['thread-home'], undefined);
     expect(withThreadExecutionPurge).not.toHaveBeenCalled();
     expect(deleteNodeOfType).not.toHaveBeenCalled();
-  });
-
-  it('still points an agent-to-agent DM at the dm ops, as before', async () => {
-    findThreadById.mockResolvedValue({ id: 'thread-a2a', kind: 'dm', projectId: null });
-
-    await expect(threadDelete({ thread_id: 'thread-a2a', confirm: true })).rejects.toThrow(
-      'is a direct-message thread'
-    );
-    expect(withThreadExecutionPurge).not.toHaveBeenCalled();
   });
 });

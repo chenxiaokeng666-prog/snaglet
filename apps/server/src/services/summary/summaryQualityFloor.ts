@@ -83,7 +83,7 @@ function stripLabel(text: string): string {
   return text.replace(/^\s*(summary|thread summary|updated summary)\s*[:\-–—]\s*/i, '');
 }
 
-export function applySummaryQualityFloor(
+export function checkSummaryQuality(
   raw: string,
   options: QualityFloorOptions = {}
 ): QualityFloorVerdict {

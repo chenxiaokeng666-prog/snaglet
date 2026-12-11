@@ -44,9 +44,9 @@ The source job builds the checksum-pinned PostgreSQL runtime, then checks
 formatting, the checked-in ESLint/Knip baseline (`quality-baseline.json`; any
 increase fails), realtime import boundaries, the documentation gate
 (`pnpm lint:docs`), all TypeScript projects, compiled package consumption, the
-strict tool registry audit, server/shared unit tests, managed PostgreSQL
-integration tests, desktop UI tests, and the build-profile guards. A separate
-job runs a gitleaks secret scan.
+strict tool registry audit, and the build-profile guards. Server/shared unit
+tests, managed PostgreSQL integration tests and desktop UI tests each run as
+their own job, side by side. A separate job runs a gitleaks secret scan.
 
 `.github/workflows/release.yml` runs only when started by hand. It starts from a
 frozen install, runs the source gates, builds the macOS arm64 production

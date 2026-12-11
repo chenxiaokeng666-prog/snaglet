@@ -180,7 +180,7 @@ export async function resolveContextBudget(
     );
   }
 
-  // Compaction threshold: hardcoded at 0.6, with
+  // Compaction threshold: DEFAULT_TOKEN_BUDGET_RATIO, with
   // model metadata as the only override path (registry row, not user config).
   // User config has no tokenBudgetRatio; a stale key there is ignored.
   const rawTokenBudgetRatio = cc.tokenBudgetRatio ?? DEFAULT_TOKEN_BUDGET_RATIO;

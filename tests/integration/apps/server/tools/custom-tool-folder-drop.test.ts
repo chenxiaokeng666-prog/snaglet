@@ -39,7 +39,7 @@ const TOOL_DEFINITION = {
 };
 
 // Author contract: default-export handler(input, context). Imports the SDK so
-// the build must vendor + bundle @snaglet/sdk to succeed.
+// the build must embed @snaglet/sdk in the bundle to succeed.
 const TOOL_SOURCE = `
 import snaglet from '@snaglet/sdk';
 

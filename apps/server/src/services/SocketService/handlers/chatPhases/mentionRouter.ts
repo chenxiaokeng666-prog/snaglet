@@ -37,6 +37,7 @@ import {
   type ResolveAllModeMidRunTargetsResult,
 } from './routeAllModeMidRunMessage';
 import type { RunAgentTurnDeps, RunAgentTurnSharedState } from './types';
+import { wakeIdleAgent } from '../../dispatch/wakeIdleAgent';
 
 /** Who authored the content whose mentions are being routed. */
 export interface MentionSender {
@@ -87,14 +88,9 @@ export function routeMentions(input: RouteMentionsInput): MentionRoutingOutcome 
     agentNameMap,
     resolveParticipantId,
     isParticipantMention,
-    startAgent,
     HARD_DISPATCH_CEILING,
-    softDispatchThreshold,
-    dispatchSet,
-    wokenByMention,
-    effectiveParallelDispatch,
   } = deps;
-  const { runningAgents, agentDispatchCount, passedAgents, agentSoftThresholdNotified } = shared;
+  const { runningAgents, agentDispatchCount } = shared;
 
   const outcome: MentionRoutingOutcome = {
     woke: [],
@@ -168,21 +164,12 @@ export function routeMentions(input: RouteMentionsInput): MentionRoutingOutcome 
 
     // Wake: same state transitions as the wave-loop candidate filter,
     // including the soft-threshold discernment marking it applies.
-    dispatchSet.add(mentionedId);
-    passedAgents.delete(mentionedId);
-    wokenByMention.add(mentionedId);
-    if (dispatches >= softDispatchThreshold) {
-      agentSoftThresholdNotified.add(mentionedId);
-    }
+    wakeIdleAgent(deps, shared, mentionedId);
     outcome.woke.push(mentionedId);
     LogsService.socket.event(`${logContext} mention woke agent`, {
       ...logMeta,
       mentionedName,
     });
-    activeRunTracker.reserveHandoff(session.threadId, 'mention-handoff');
-    if (effectiveParallelDispatch) {
-      startAgent(mentionedId);
-    }
   }
 
   return outcome;

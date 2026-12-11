@@ -17,7 +17,7 @@ const LABEL = 'thread op:leave';
  * the same removal as the app's Remove button, so the thread shows the usual
  * "[participant removed · <Name> left the thread]" line.
  *
- * Refused for a DM (it keeps both its parties), a subagent's thread (it
+ * Refused for a home thread (it keeps its agent), a subagent's thread (it
  * belongs to its helper), a caller that is not an agent participant, the
  * thread's only agent, and an agent a person set up for this thread
  * (perThreadSetup, the same check op `remove_agents` uses).
@@ -36,8 +36,8 @@ const threadLeave: ToolHandler = async (input, _settings, context) => {
   const threadId = await resolveTargetThreadId(input, context, LABEL);
   const thread = await Threads.findById(threadId);
   if (!thread) throw await threadNotFoundError(LABEL, threadId, context);
-  if (thread.kind === 'dm') {
-    throw new Error(`${LABEL}: ${threadId} is a direct-message thread; it keeps both its parties.`);
+  if (thread.kind === 'home') {
+    throw new Error(`${LABEL}: ${threadId} is a home thread; it keeps its agent.`);
   }
   if (thread.parentThreadId) {
     throw new Error(`${LABEL}: ${threadId} is a subagent's thread; it belongs to that helper.`);

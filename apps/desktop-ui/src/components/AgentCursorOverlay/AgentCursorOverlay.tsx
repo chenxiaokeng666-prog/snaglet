@@ -594,42 +594,6 @@ export const AgentCursorOverlay: FC<{ standalone?: boolean }> = ({ standalone = 
     endWindowDrag.current = detach;
   };
 
-  // Dev-only manual trigger, flows through the same reducer.
-  useEffect(() => {
-    if (!import.meta.env.DEV) return;
-    const w = window as unknown as { __snagletCursorDemo?: (name?: string) => void };
-    w.__snagletCursorDemo = (name = 'Demo') => {
-      const base = {
-        agentId: `demo-${name}`,
-        name,
-        flower: 'tulip' as const,
-        color: '#ef5d8a',
-        holderAgentId: null,
-      };
-      const sx = window.screenX;
-      const sy = window.screenY + (window.outerHeight - window.innerHeight);
-      const at = (dx: number, dy: number) => ({ x: sx + dx, y: sy + dy });
-      const steps: Array<Partial<AgentCursorEvent> & { t: number }> = [
-        { t: 0, state: 'move', ...at(200, 200), label: 'Looking around' },
-        { t: 900, state: 'move', ...at(500, 320), label: 'Heading to the button' },
-        { t: 1800, state: 'click', ...at(500, 320), label: 'Clicking' },
-        { t: 3000, state: 'move', ...at(300, 450), label: 'Done' },
-        { t: 4500, state: 'waiting', ...at(0, 0), label: 'Waiting for you' },
-        { t: 8000, state: 'hidden', ...at(0, 0) },
-      ];
-      for (const s of steps) {
-        const { t, ...rest } = s;
-        window.setTimeout(
-          () => dispatch({ type: 'event', event: { ...base, state: 'move', x: 0, y: 0, ...rest } }),
-          t
-        );
-      }
-    };
-    return () => {
-      delete (window as unknown as { __snagletCursorDemo?: unknown }).__snagletCursorDemo;
-    };
-  }, [dispatch]);
-
   // Idle expiry + window-move/resize/focus re-render.
   useEffect(() => {
     if (!active) return;

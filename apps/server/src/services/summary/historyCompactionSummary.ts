@@ -20,7 +20,7 @@ import { logger } from '@server/config/logger';
 import type { ProviderMessage } from '@server/services/ProviderChatService';
 import { buildSummarizerInput } from '@server/services/contextWindow/summarizerInput';
 import { generateUtilityText } from './generateUtilityText';
-import { applySummaryQualityFloor } from './summaryQualityFloor';
+import { checkSummaryQuality } from './summaryQualityFloor';
 import { COMPACTION_FOLDS_TRIMMED_MARKER } from './compactionSummarySections';
 import { resolveUtilityModel, type UtilitySkipReason } from './UtilityModelResolver';
 
@@ -311,7 +311,7 @@ export async function summarizeFoldedHistory(args: {
       return failure('generation-failed', getErrorMessage(err));
     }
     const floor = { structured: true, maxChars: maxOutputTokens * 6 };
-    const verdict = applySummaryQualityFloor(raw, { ...floor, providerTruncated: truncated });
+    const verdict = checkSummaryQuality(raw, { ...floor, providerTruncated: truncated });
     if (verdict.ok) return { ok: true, text: verdict.text };
 
     const halves = depth < MAX_SPLIT_DEPTH ? splitChunk(chunk) : null;
@@ -335,7 +335,7 @@ export async function summarizeFoldedHistory(args: {
     } else if (truncated) {
       // Keep only whole lines: a reply with no line break has nothing complete to keep.
       const cutAt = raw.trim().lastIndexOf('\n');
-      const kept = cutAt > 0 ? applySummaryQualityFloor(raw.trim().slice(0, cutAt), floor) : null;
+      const kept = cutAt > 0 ? checkSummaryQuality(raw.trim().slice(0, cutAt), floor) : null;
       if (kept?.ok) return { ok: true, text: `${kept.text}\n${CUT_OFF_MARKER}` };
     }
     return failure('quality-floor', `${modelUsed}: ${verdict.problem}`);

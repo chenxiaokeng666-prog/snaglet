@@ -12,9 +12,6 @@ const RULE_SAVE_DEBOUNCE_MS = 300;
 
 interface IndexingRulesPanelProps {
   projectId: string;
-  /** Bubbled up so the parent "Watch folder edits" toggle reflects on-disk edits
-   * (e.g. a hand-edited `embeddings.enabled` read back on load). */
-  onConfigLoaded?: (config: IndexConfig) => void;
 }
 
 /**
@@ -31,7 +28,7 @@ export const IndexingRulesPanel: FC<IndexingRulesPanelProps> = (props) => (
   <IndexingRulesPanelEditor key={props.projectId} {...props} />
 );
 
-const IndexingRulesPanelEditor: FC<IndexingRulesPanelProps> = ({ projectId, onConfigLoaded }) => {
+const IndexingRulesPanelEditor: FC<IndexingRulesPanelProps> = ({ projectId }) => {
   const [config, setConfig] = useState<IndexConfig | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -51,9 +48,6 @@ const IndexingRulesPanelEditor: FC<IndexingRulesPanelProps> = ({ projectId, onCo
   const activeProjectRef = useRef(projectId);
   const impactRequestVersionRef = useRef(0);
 
-  const onConfigLoadedRef = useRef(onConfigLoaded);
-  onConfigLoadedRef.current = onConfigLoaded;
-
   useEffect(() => {
     let canceled = false;
     activeProjectRef.current = projectId;
@@ -68,7 +62,6 @@ const IndexingRulesPanelEditor: FC<IndexingRulesPanelProps> = ({ projectId, onCo
         if (canceled) return;
         configRef.current = cfg;
         setConfig(cfg);
-        onConfigLoadedRef.current?.(cfg);
       })
       .catch((err) => {
         if (!canceled) setError(getErrorMessage(err, 'Could not load indexing settings'));
@@ -148,7 +141,6 @@ const IndexingRulesPanelEditor: FC<IndexingRulesPanelProps> = ({ projectId, onCo
       if (activeProjectRef.current === projectId && revisionRef.current === savedRevision) {
         configRef.current = serverConfig;
         setConfig(serverConfig);
-        onConfigLoadedRef.current?.(serverConfig);
       }
     } catch (err) {
       if (activeProjectRef.current === projectId) {

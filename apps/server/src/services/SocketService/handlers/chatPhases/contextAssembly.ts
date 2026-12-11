@@ -25,7 +25,6 @@ import {
   buildTurnContextMessage,
 } from '@server/services/SystemPromptComposer/composeTurnContextTail';
 import { buildAutomationWakeNote } from './buildAutomationWakeNote';
-import { buildUnreadDmNote } from './buildUnreadDmNote';
 import { buildPriorRunHint } from './buildPriorRunHint';
 import { createMissingToolLookup, type MissingToolLookup } from './missingToolLookup';
 import type { SystemPromptContext } from '@server/services/SystemPromptComposer/types';
@@ -37,7 +36,7 @@ import { logger } from '@server/config/logger';
 import { toolSettings } from '@server/services/settings/categories/tool';
 import { buildReplayPayload, type ReplayWatermark } from './replayLoader';
 import { buildMemoryRecallSegment } from '@server/services/summary/memoryRecallSegment';
-import { saveCompaction } from '@server/services/summary/compactionRecord';
+import { saveCompaction } from '@server/services/compaction/compactionRecord';
 import { flattenTextBlocks } from '@snaglet/shared/utils';
 import type { ToolAccessConfig } from '@snaglet/shared/types';
 import { buildModelCandidates, type ModelCandidate } from '../modelCandidates';
@@ -294,7 +293,7 @@ export async function assembleAgentTurnContext({
     threadRuntimeConfig: deps.threadRuntimeConfig ?? null,
     isGroup: deps.isGroup,
     dispatchMode: deps.dispatchMode,
-    isDm: deps.isDm === true,
+    isHomeThread: deps.isHomeThread === true,
     isHelperThread: deps.isHelperThread === true,
     agentTools: advertisedTools,
     onDemandBuiltinTools,
@@ -341,10 +340,6 @@ export async function assembleAgentTurnContext({
   const turnContextData = [
     composeTurnContextData(promptContext),
     await buildAutomationWakeNote(deps.wakeOrigin, agent.id),
-    await buildUnreadDmNote(agent.id, {
-      dmEnabled: agent.dmEnabled !== false,
-      currentThreadId: deps.session.threadId,
-    }),
     composeThreadBlockedToolsLine(threadBlockedTools.map((at) => at.tool.id)),
     // The search-before-you-say-no rule again, after the whole history, where
     // an agent deep in a conversation still reads it (toolDiscoveryBlock).
@@ -580,7 +575,7 @@ export async function prepareModelAttemptContext({
   const roster = deps.participantAgentIds.map((id) => deps.agentNameMap.get(id) ?? id).join(', ');
   const compactionCarryForward =
     deps.participantAgentIds.length > 0
-      ? deps.isDm
+      ? deps.isHomeThread
         ? `[current roster: ${roster}]`
         : `[current roster: ${roster} · dispatch mode: ${deps.dispatchMode}]`
       : '';

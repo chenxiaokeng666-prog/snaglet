@@ -3,6 +3,11 @@
  * Provides identifier validation, query building, and result formatting.
  */
 
+/** `value` as a literal ILIKE pattern body: `\`, `%` and `_` escaped. */
+export function likeLiteral(value: string): string {
+  return value.replace(/[\\%_]/g, '\\$&');
+}
+
 export const IMMUTABLE_DATABASE_TABLES = new Set([
   'provider_fallback_credentials',
   'user_provider_credentials',

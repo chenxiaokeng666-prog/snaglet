@@ -35,6 +35,7 @@ import { drainInjectablePeerMessages } from '@server/services/SocketService/hand
 import { SubagentError } from '@server/services/subagents/errors';
 import { noteContextAssemblyStarted } from '@server/services/subagents/resultVisibility';
 import { subagentService } from '@server/services/subagents/SubagentService';
+import { registerLiveAgentWake } from '@server/services/SocketService/dispatch/liveAgentWake';
 
 const ORCH = 'test-agent-a';
 const OTHER = 'test-agent-b';
@@ -360,6 +361,53 @@ describe('subagent lifecycle (real DB)', () => {
     } finally {
       activeWorkRegistry.unregister('run-orch-4');
       activeRunTracker.finishSession(session);
+    }
+  });
+
+  it('wakes an idle orchestrator through the live session while a peer keeps the thread busy', async () => {
+    const helper = await subagentService.start({
+      orchestratorAgentId: ORCH,
+      parentThreadId: PARENT,
+      name: 'Checker',
+      model: fastModel,
+      brief: 'Check the estimate.',
+    });
+    const sessionId = 'test-session-peer';
+    expect(activeRunTracker.startSession(sessionId, PARENT)).toBe(true);
+    activeWorkRegistry.registerThreadRun({
+      id: 'run-peer',
+      agentId: OTHER,
+      agentName: 'Test Agent B',
+      threadId: PARENT,
+      threadTitle: 'Parent',
+    });
+    const wake = jest.fn((agentId: string, beforeWake: () => void) => {
+      if (agentId !== ORCH) return false;
+      beforeWake();
+      return true;
+    });
+    const removeWake = registerLiveAgentWake(PARENT, wake);
+    try {
+      mockDispatch.mockClear();
+      await helperReplies(helper, 'Estimate checked.', 'run-helper-checker');
+      await settled(helper.id);
+      await waitFor(
+        async () => wake.mock.calls.length,
+        (n) => n > 0
+      );
+      expect(wake).toHaveBeenCalledTimes(1);
+      expect(wake).toHaveBeenCalledWith(ORCH, expect.any(Function));
+      expect(activeRunTracker.hasActiveSession(sessionId)).toBe(true);
+      expect(wakesFor(PARENT)).toHaveLength(0);
+      await orchestratorRunEnds('run-orch-live-wake', Date.now());
+      await waitFor(
+        () => Subagents.findById(helper.id),
+        (row) => !!row?.deletedAt
+      );
+    } finally {
+      removeWake();
+      activeWorkRegistry.unregister('run-peer');
+      activeRunTracker.finishSession(sessionId);
     }
   });
 

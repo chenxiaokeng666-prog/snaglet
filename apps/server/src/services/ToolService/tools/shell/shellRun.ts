@@ -1,8 +1,7 @@
 import { randomBytes, randomUUID } from 'crypto';
 import type { ToolHandler } from '@server/services/ToolService/types';
 import { resolveToolCwd } from '@server/services/ToolService/lib/resolveToolCwd';
-import { buildShellEnv, type ShellEnvAgent } from '@server/services/ToolService/lib/buildSafeEnv';
-import { resolveGitUserEmail } from '@server/services/ToolService/lib/gitUserEmail';
+import { buildShellEnv } from '@server/services/ToolService/lib/buildSafeEnv';
 import { readInt, truncateToTokens } from './shellUtils';
 import {
   getShellSessionExitCode,
@@ -28,21 +27,6 @@ import { getBackgroundJobReporter, type BackgroundJobStart } from './backgroundJ
 import { settingsService } from '@server/services/settings';
 import { toolSettings } from '@server/services/settings/categories/tool';
 import { isHelperAgent } from '@server/services/subagents/helperVisibility';
-
-/**
- * Agent identity for the shell env, read from this call's own context (never
- * module state). Absent for human-panel executions that borrow an agent's
- * context (bypassToolAccess) and for calls without a runtime, so only real
- * agent runs get the per-run git identity.
- */
-function shellAgent(context: Parameters<ToolHandler>[2], cwd?: string): ShellEnvAgent | null {
-  if (!context?.agentId || context.bypassToolAccess) return null;
-  return {
-    id: context.agentId,
-    name: context.runtime?.agentName,
-    email: resolveGitUserEmail(cwd),
-  };
-}
 
 /** Default wait before a foreground `run` hands back a session id. */
 const RUN_DEFAULT_YIELD_MS = 10_000;
@@ -198,7 +182,7 @@ async function runInBackground(input: {
     cmd: input.cmd,
     cwd: input.cwd,
     shell: input.shell,
-    env: buildShellEnv({}, shellAgent(input.context, input.cwd)),
+    env: buildShellEnv(),
     threadId,
     agentId,
     hardTimeoutMs: limitMs,
@@ -307,7 +291,7 @@ const tool: ToolHandler = async (input, settings, context) => {
     cmd,
     cwd,
     shell,
-    env: buildShellEnv({}, shellAgent(context, cwd)),
+    env: buildShellEnv(),
     // Tag with the owning thread/agent so the chat Stop path can reap this
     // shell's process tree when the run is aborted.
     threadId: context?.threadId ?? null,

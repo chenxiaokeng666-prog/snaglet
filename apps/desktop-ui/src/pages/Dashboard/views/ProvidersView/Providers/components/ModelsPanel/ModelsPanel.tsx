@@ -72,11 +72,7 @@ interface EditFormState {
 function hasModelMetadata(meta: ModelMetadata | undefined): boolean {
   if (!meta) return false;
   const cc = meta.contextCompression;
-  const sm = meta.summary;
-  return Boolean(
-    (cc && Object.values(cc).some((v) => v !== undefined && v !== null)) ||
-    (sm && Object.values(sm).some((v) => v !== undefined && v !== null))
-  );
+  return Boolean(cc && Object.values(cc).some((v) => v !== undefined && v !== null));
 }
 
 function toNumberOrUndefined(s: string): number | undefined {

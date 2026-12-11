@@ -34,8 +34,6 @@ export interface SocketSessionCreatedMsg {
     activeAgentIds?: string[];
     /** Each of those agents' status, keyed by agent ID. */
     activeAgentStatuses?: Record<string, AgentShownStatus>;
-    /** True when a thread-wide compaction is in progress (so the UI can rehydrate state). */
-    compacting?: boolean;
     /** If the session was interrupted, the last partial message to restore in the UI. */
     interruptedMessage?: string;
   };
@@ -181,10 +179,25 @@ export interface SocketErrorMsg {
   };
 }
 
+/** Why a compaction ran: a turn about to overflow, or the Compact button. */
+export type CompactionReason = 'auto' | 'manual';
+
+/** An agent's history is being folded (compaction service); `compacted` always follows. */
+export interface SocketThreadCompactingMsg {
+  type: 'socket:thread:compacting';
+  payload: { threadId: string; agentId: string; reason: CompactionReason };
+}
+
+/** A compaction ended; `foldedUnits` is 0 when nothing was folded. */
+export interface SocketThreadCompactedMsg {
+  type: 'socket:thread:compacted';
+  payload: { threadId: string; agentId: string; reason: CompactionReason; foldedUnits: number };
+}
+
 /**
  * Compaction-time memory extraction wrote something for one agent: the deltas
  * the UI can surface ("N memories saved, M proposed"). Emitted best-effort
- * after `socket:thread:compact:complete` (extraction is fire-and-forget), and
+ * after a fold (extraction is fire-and-forget), and
  * only when saved or proposed is non-zero. `proposed` counts member-scoped
  * facts stored inert, awaiting explicit human approval; `duplicates` counts
  * writes that refreshed an existing key instead of adding a row; `dropped`

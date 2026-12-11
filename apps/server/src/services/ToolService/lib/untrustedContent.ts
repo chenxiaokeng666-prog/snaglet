@@ -77,11 +77,11 @@ export const UNTRUSTED_NAME_MAX_CHARS = 80;
 /**
  * An actor-controlled display name (an agent can rename itself, newlines and
  * brackets included) made safe to interpolate into one line of platform
- * framing, such as a DM envelope header or a turn-context note. In order:
- * system framing neutralized on the full text, every whitespace or control
- * run collapsed to one space and trimmed, both square brackets escaped
- * (`[` -> `&#91;`, `]` -> `&#93;`) so the name can neither open a marker like
- * `[DM from` nor close the header it sits in, then capped at `maxChars`.
+ * framing, such as a turn-context note. In order: system framing
+ * neutralized on the full text, every whitespace or control run collapsed to
+ * one space and trimmed, both square brackets escaped (`[` -> `&#91;`,
+ * `]` -> `&#93;`) so the name can neither open a marker like `[participant`
+ * nor close the header it sits in, then capped at `maxChars`.
  * An ordinary name comes back unchanged.
  */
 export function neutralizeUntrustedName(

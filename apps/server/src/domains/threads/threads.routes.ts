@@ -6,7 +6,7 @@
  */
 
 import { Router } from 'express';
-import { registerDmRoutes } from './handlers/dmHandlers';
+import { registerReadRoutes } from './handlers/readHandlers';
 import { registerMessageRoutes } from './handlers/messageHandlers';
 import { registerThreadNotificationSettingsRoutes } from './handlers/threadNotificationSettings';
 import { registerParticipantRoutes } from './handlers/participantHandlers';
@@ -20,9 +20,6 @@ import { registerThreadWorkingDirectoryRoutes } from './handlers/threadWorkingDi
 
 const router = Router();
 registerThreadWorkingDirectoryRoutes(router);
-// Before the `/:id` routes, or "dm" is parsed as a thread id.
-registerDmRoutes(router);
-
 registerThreadNotificationSettingsRoutes(router);
 registerThreadCrudRoutes(router);
 registerForkRoutes(router);
@@ -30,6 +27,7 @@ registerMessageRoutes(router);
 registerSummaryRoutes(router);
 registerParticipantRoutes(router);
 registerTrimRoutes(router);
+registerReadRoutes(router);
 registerSubagentRoutes(router);
 
 export default router;

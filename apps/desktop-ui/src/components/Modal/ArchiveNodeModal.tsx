@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { getErrorMessage } from '@snaglet/shared/utils';
+import { getErrorMessage, plural } from '@snaglet/shared/utils';
 import { Modal } from './Modal';
 import { ConfirmModal } from './ConfirmModal';
 import styles from './Modal.module.scss';
@@ -26,26 +26,21 @@ const TYPE_LABEL: Record<string, string> = {
   message: 'message',
 };
 
-function pluralize(n: number, unit: string): string {
-  return `${n} ${unit}${n === 1 ? '' : 's'}`;
-}
-
 function renderCascadeLines(counts: ArchiveCascadeCounts, nodeType: string): React.ReactNode {
   const lines: string[] = [];
-  if (counts.sub_containers > 0)
-    lines.push(`• ${pluralize(counts.sub_containers, 'sub-container')}`);
-  if (counts.docs > 0) lines.push(`• ${pluralize(counts.docs, 'doc')}`);
+  if (counts.sub_containers > 0) lines.push(`• ${plural(counts.sub_containers, 'sub-container')}`);
+  if (counts.docs > 0) lines.push(`• ${plural(counts.docs, 'doc')}`);
   if (counts.projects > 0) {
-    lines.push(`• ${pluralize(counts.projects, 'project')}`);
+    lines.push(`• ${plural(counts.projects, 'project')}`);
   }
   if (counts.threads > 0) {
     lines.push(
       counts.messages > 0
-        ? `• ${pluralize(counts.threads, 'thread')} (${pluralize(counts.messages, 'message')})`
-        : `• ${pluralize(counts.threads, 'thread')}`
+        ? `• ${plural(counts.threads, 'thread')} (${plural(counts.messages, 'message')})`
+        : `• ${plural(counts.threads, 'thread')}`
     );
   }
-  if (counts.memories > 0) lines.push(`• ${pluralize(counts.memories, 'memory')}`);
+  if (counts.memories > 0) lines.push(`• ${plural(counts.memories, 'memory', 'memories')}`);
   if (lines.length === 0) {
     if (nodeType === 'container' || nodeType === 'project' || nodeType === 'thread') {
       return <p className={styles.modalMessage}>No active children — only this item.</p>;

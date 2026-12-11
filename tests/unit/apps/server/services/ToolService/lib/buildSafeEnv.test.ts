@@ -10,7 +10,6 @@
 import {
   buildToolEnv,
   buildShellEnv,
-  buildAgentGitIdentityEnv,
   buildCommandEnv,
 } from '@server/services/ToolService/lib/buildSafeEnv';
 
@@ -99,94 +98,25 @@ describe('NODE_ENV: the server mode does not leak into agent shells', () => {
   });
 });
 
-describe('agent git identity in buildShellEnv', () => {
-  const KEYS = ['GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_NAME', 'GIT_COMMITTER_EMAIL'];
+describe('git identity in buildShellEnv', () => {
+  const KEYS = [
+    'GIT_AUTHOR_NAME',
+    'GIT_AUTHOR_EMAIL',
+    'GIT_COMMITTER_NAME',
+    'GIT_COMMITTER_EMAIL',
+  ] as const;
 
-  it('adds author and committer for a known agent', () => {
-    const env = buildShellEnv({}, { id: 'agent-1', name: 'Test Agent' });
-    expect(env.GIT_AUTHOR_NAME).toBe('Test Agent (Snaglet agent)');
-    expect(env.GIT_COMMITTER_NAME).toBe('Test Agent (Snaglet agent)');
-    expect(env.GIT_AUTHOR_EMAIL).toBe('agent-1@agents.snaglet.invalid');
-    expect(env.GIT_COMMITTER_EMAIL).toBe('agent-1@agents.snaglet.invalid');
+  it("sets no identity, so commits take the machine user's own git config", () => {
+    for (const key of KEYS) expect(buildShellEnv()[key]).toBeUndefined();
   });
 
-  it('uses the supplied user email instead of the .invalid fallback', () => {
-    const env = buildShellEnv({}, { id: 'agent-1', name: 'Test Agent', email: 'user@example.com' });
-    expect(env.GIT_AUTHOR_EMAIL).toBe('user@example.com');
-    expect(env.GIT_COMMITTER_EMAIL).toBe('user@example.com');
-    expect(env.GIT_AUTHOR_NAME).toBe('Test Agent (Snaglet agent)');
-  });
-
-  it('adds nothing without an agent, and never inherits the server identity', () => {
-    process.env.GIT_AUTHOR_NAME = 'Server Person';
+  it('never inherits an identity from the server process', () => {
+    for (const key of KEYS) process.env[key] = 'Server Person';
     try {
-      for (const agent of [undefined, null, {}, { id: '', name: 'x' }, { id: '///' }]) {
-        const env = buildShellEnv({}, agent);
-        for (const key of KEYS) expect(env[key]).toBeUndefined();
-      }
+      for (const key of KEYS) expect(buildShellEnv()[key]).toBeUndefined();
     } finally {
-      delete process.env.GIT_AUTHOR_NAME;
+      for (const key of KEYS) delete process.env[key];
     }
-  });
-
-  it('lets an explicit extra win over the derived identity', () => {
-    const env = buildShellEnv({ GIT_AUTHOR_NAME: 'Chosen' }, { id: 'agent-1', name: 'Test Agent' });
-    expect(env.GIT_AUTHOR_NAME).toBe('Chosen');
-    expect(env.GIT_COMMITTER_NAME).toBe('Test Agent (Snaglet agent)');
-  });
-
-  it('does not add the identity to tool/hook child envs', () => {
-    const env = buildToolEnv({ GIT_AUTHOR_NAME: 'x' });
-    expect(env.GIT_AUTHOR_NAME).toBeUndefined();
-  });
-
-  it('sanitizes names: spaces, quotes, newlines, unicode', () => {
-    const id = { id: 'agent-1' };
-    expect(buildAgentGitIdentityEnv({ ...id, name: '  Test   Agent  ' }).GIT_AUTHOR_NAME).toBe(
-      'Test Agent (Snaglet agent)'
-    );
-    expect(buildAgentGitIdentityEnv({ ...id, name: `Te"st'<A>\`gent` }).GIT_AUTHOR_NAME).toBe(
-      'TestAgent (Snaglet agent)'
-    );
-    const nl = buildAgentGitIdentityEnv({ ...id, name: 'Test\nAgent\r\0\u202e' });
-    expect(nl.GIT_AUTHOR_NAME).toBe('Test Agent (Snaglet agent)');
-    expect(buildAgentGitIdentityEnv({ ...id, name: 'Zoë 日本' }).GIT_AUTHOR_NAME).toBe(
-      'Zoë 日本 (Snaglet agent)'
-    );
-  });
-
-  it('caps the whole name at 80 characters', () => {
-    const name = buildAgentGitIdentityEnv({ id: 'a', name: 'x'.repeat(500) }).GIT_AUTHOR_NAME;
-    expect(name.length).toBe(80);
-    expect(name.endsWith(' (Snaglet agent)')).toBe(true);
-  });
-
-  it('falls back to the id when the name is empty after sanitizing', () => {
-    expect(buildAgentGitIdentityEnv({ id: 'agent-1', name: '"\n' }).GIT_AUTHOR_NAME).toBe(
-      'agent-1 (Snaglet agent)'
-    );
-  });
-
-  it('sanitizes the id to [a-z0-9._-] in the email', () => {
-    const env = buildAgentGitIdentityEnv({ id: 'Agent 1@evil.com\n<x>', name: 'A' });
-    expect(env.GIT_AUTHOR_EMAIL).toMatch(/^[a-z0-9._-]+@agents\.snaglet\.invalid$/);
-    expect(env.GIT_AUTHOR_EMAIL.split('@')).toHaveLength(2);
-  });
-
-  it('keeps two concurrent agents apart', async () => {
-    const [a, b] = await Promise.all(
-      [
-        { id: 'agent-a', name: 'Agent A' },
-        { id: 'agent-b', name: 'Agent B' },
-      ].map(async (agent) => {
-        await new Promise((r) => setTimeout(r, Math.random() * 5));
-        return buildShellEnv({}, agent);
-      })
-    );
-    expect(a.GIT_AUTHOR_NAME).toBe('Agent A (Snaglet agent)');
-    expect(b.GIT_AUTHOR_NAME).toBe('Agent B (Snaglet agent)');
-    expect(a.GIT_COMMITTER_EMAIL).toBe('agent-a@agents.snaglet.invalid');
-    expect(b.GIT_COMMITTER_EMAIL).toBe('agent-b@agents.snaglet.invalid');
   });
 });
 

@@ -13,9 +13,15 @@ documentation gate.
 A release goes like this:
 
 1. Merge the pull requests for the release into `staging`.
-2. In `CHANGELOG.md`, move the `[Unreleased]` entries under a heading for the version, for example
-   `## [1.0.1] - 2026-12-01`, and cut them to the significant user-facing changes. The release
-   page's "What's new" section is copied from there, and shipping fails if the version has none.
+2. Run `pnpm release:notes` to draft the version's notes. It reads the **Release note** line of
+   every pull request merged into `staging` since the last release tag and groups them as
+   Added / Changed / Fixed by the pull request title's Conventional Commit type. Pull requests
+   whose note is `None` are left out, and any merged without a note are listed under **Needs a
+   note**. Pass `--from <tag>` or `--to <ref>` for another range; it needs an authenticated `gh`.
+   Edit the draft into a heading for the version in `CHANGELOG.md`, for example
+   `## [1.0.1] - 2026-12-01`, together with anything still under `[Unreleased]`, and cut it to
+   the significant user-facing changes. The release page's "What's new" section is copied from
+   there, and shipping fails if the version has none.
 3. Open a pull request from `staging` to `main` and wait for its checks.
 4. Merge it with a merge commit, so `staging` and `main` keep the same history.
 5. The merge is tagged with the version, for example `v1.0.1` (see [Tags](#tags)).
@@ -79,8 +85,10 @@ pnpm test:e2e:app   # after pnpm build:desktop
 
 ## GitHub Actions workflows
 
-`.github/workflows/` defines three GitHub Actions workflows: `ci.yml`, `release.yml` and
-`tag.yml` (see [Tags](#tags)). Whether they run depends on the repository's Actions settings, so
+`.github/workflows/` defines four GitHub Actions workflows: `ci.yml`, `release-note.yml`,
+`release.yml` and `tag.yml` (see [Tags](#tags)). `release-note.yml` runs on pull requests to
+`staging`, including when the description is edited, and fails while the description's
+**Release note** section is empty. Whether they run depends on the repository's Actions settings, so
 the local gates above are the checks to run before a pull request.
 
 `ci.yml` targets pushes and pull requests to `main` and `staging` and defines these jobs:
@@ -88,9 +96,11 @@ the local gates above are the checks to run before a pull request.
 - **Source and package contracts** (Ubuntu): `pnpm format:check`,
   `pnpm lint:baseline` (ESLint and Knip may not exceed
   `quality-baseline.json`), `pnpm lint:realtime`, `pnpm lint:docs`,
-  `pnpm typecheck:all`, `pnpm test:package-exports`, `pnpm test:tool-registry`,
-  `pnpm test:unit`, `pnpm test:integration`, `pnpm test:desktop-ui` and
+  `pnpm typecheck:all`, `pnpm test:package-exports`, `pnpm test:tool-registry` and
   `pnpm test:build-profiles`.
+- **Server and shared unit tests**, **Managed PostgreSQL integration tests** and
+  **Desktop UI tests** (Ubuntu, one job each so they run side by side): `pnpm test:unit`,
+  `pnpm test:integration` and `pnpm test:desktop-ui`.
 - **Browser preview artifact** (Ubuntu): a clean `pnpm build:browser-preview`,
   then `pnpm verify:artifacts --profile browser-preview`.
 - **Desktop preview artifact** (macOS 15, Apple Silicon): PostgreSQL runtime

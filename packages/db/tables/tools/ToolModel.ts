@@ -1,8 +1,5 @@
 /**
  * ToolModel — Model class for the tools table.
- *
- * Extends the base Model with tool-specific query methods
- * (list by type, tier, active status, upsert).
  */
 
 import { Model } from '@snaglet/db/Model';
@@ -33,22 +30,6 @@ class ToolModelClass extends Model<ToolRow, CreateToolInput, UpdateToolInput> {
   async listResolvable(): Promise<ToolRow[]> {
     return this.query<ToolRow>(
       `SELECT * FROM tools WHERE enabled = TRUE ORDER BY sort_order, name`
-    );
-  }
-
-  /** List enabled tools filtered by type. */
-  async listByType(type: 'builtin' | 'mcp' | 'external'): Promise<ToolRow[]> {
-    return this.query<ToolRow>(
-      `SELECT * FROM tools WHERE type = $1 AND enabled = TRUE ORDER BY sort_order, name`,
-      [type]
-    );
-  }
-
-  /** List enabled tools filtered by tier. */
-  async listByTier(tier: ToolTier): Promise<ToolRow[]> {
-    return this.query<ToolRow>(
-      `SELECT * FROM tools WHERE tier = $1 AND enabled = TRUE ORDER BY sort_order, name`,
-      [tier]
     );
   }
 
@@ -85,15 +66,6 @@ class ToolModelClass extends Model<ToolRow, CreateToolInput, UpdateToolInput> {
     return this.queryOne<ToolRow>(
       `UPDATE tools SET enabled = $2, updated_at = NOW() WHERE id = $1 RETURNING *`,
       [id, enabled]
-    );
-  }
-
-  /** Find resolvable tools by a list of IDs. Same gate as listResolvable. */
-  async findActiveByIds(ids: string[]): Promise<Pick<ToolRow, 'id' | 'name'>[]> {
-    if (ids.length === 0) return [];
-    return this.query<Pick<ToolRow, 'id' | 'name'>>(
-      `SELECT id, name FROM tools WHERE id = ANY($1) AND enabled = TRUE`,
-      [ids]
     );
   }
 
@@ -176,45 +148,6 @@ class ToolModelClass extends Model<ToolRow, CreateToolInput, UpdateToolInput> {
        ORDER BY t.tier = 'core' DESC, t.sort_order, t.name`,
       [agentId]
     );
-  }
-
-  /**
-   * Create an external tool with runner config. Returns the created tool row.
-   */
-  async createExternalTool(input: {
-    id: string;
-    name: string;
-    description: string;
-    parametersSchema?: Record<string, unknown>;
-    source: string;
-    configJson: Record<string, unknown>;
-    enabled?: boolean;
-    sortOrder?: number;
-  }): Promise<ToolRow> {
-    const existing = await this.findById(input.id);
-    if (existing) {
-      throw new Error(`A tool with id "${input.id}" already exists`);
-    }
-
-    await Nodes.ensure(input.id, NODE_KIND.TOOL);
-
-    const rows = await this.query<ToolRow>(
-      `INSERT INTO tools (id, name, description, type, parameters_schema, source, config_json, enabled, sort_order, category_path)
-       VALUES ($1, $2, $3, 'external', $4::jsonb, $5, $6::jsonb, $7, $8, 'custom')
-       RETURNING *`,
-      [
-        input.id,
-        input.name,
-        input.description,
-        JSON.stringify(input.parametersSchema ?? {}),
-        input.source,
-        JSON.stringify(input.configJson),
-        input.enabled ?? true,
-        input.sortOrder ?? 0,
-      ]
-    );
-
-    return rows[0];
   }
 
   /** Upsert a tool by id — insert or update on conflict. */

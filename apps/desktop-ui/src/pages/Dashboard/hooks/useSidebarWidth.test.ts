@@ -7,6 +7,24 @@ const KEY = 'snaglet.dashboard.sidebarWidth';
 afterEach(() => localStorage.removeItem(KEY));
 
 describe('useSidebarWidth, the dashboard sidebar', () => {
+  it.each([
+    [Number.NaN, 300],
+    [Number.NEGATIVE_INFINITY, 200],
+    [Number.POSITIVE_INFINITY, 400],
+    [199, 200],
+    [200, 200],
+    [275.5, 275.5],
+    [400, 400],
+    [401, 400],
+  ])('sets width %s to %s using custom bounds and persists it', (width, expected) => {
+    const { result } = renderHook(() =>
+      useSidebarWidth({ storageKey: KEY, defaultWidth: 300, min: 200, max: 400 })
+    );
+    act(() => result.current.setWidth(width));
+    expect(result.current.width).toBe(expected);
+    expect(localStorage.getItem(KEY)).toBe(String(expected));
+  });
+
   it('opens a new install at 320px, wide enough for most seeded names, and remembers it', () => {
     localStorage.removeItem(KEY);
     const { result } = renderHook(() => useSidebarWidth());

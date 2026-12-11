@@ -4,6 +4,7 @@
  * traversal (`mapLeaves`) they and the history operations are built on.
  */
 
+import { clamp } from '@snaglet/shared/utils';
 import type { DetailSelection } from '../selection/types';
 import type {
   LayoutLeaf,
@@ -178,7 +179,7 @@ export function splitLeaf(
 
 function clampRatio(value: number): number {
   if (!Number.isFinite(value)) return 0.5;
-  return Math.min(0.85, Math.max(0.15, value));
+  return clamp(value, 0.15, 0.85);
 }
 
 /**

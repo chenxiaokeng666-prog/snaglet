@@ -86,7 +86,7 @@ export async function hydrateSemanticHits(
              LEFT JOIN public.users u ON u.id = m.user_id
             WHERE m.id = ANY($1::text[])
               -- Second layer behind the embedding gates: a vector for a
-              -- message in a helper or DM thread never becomes a hit.
+              -- message in a helper or home thread never becomes a hit.
               AND ${visibleThreadRowSql('t')}`,
           [ids]
         );

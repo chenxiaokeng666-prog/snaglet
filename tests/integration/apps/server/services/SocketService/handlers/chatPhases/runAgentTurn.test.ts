@@ -79,14 +79,6 @@ jest.mock('@server/services/ContextWindowService', () => ({
   >('@server/services/contextWindow/budget').requestMaxOutputTokens,
 }));
 
-jest.mock('@server/services/SummaryService', () => ({
-  summaryService: {
-    getThreadSummary: jest.fn().mockResolvedValue(null),
-    getSummariesForThread: jest.fn().mockResolvedValue([]),
-    generateSummary: jest.fn().mockResolvedValue({ id: 'summary-1', content: 'test summary' }),
-  },
-}));
-
 jest.mock('@server/services/EmbeddingService', () => ({
   syncMessageEmbedding: jest.fn().mockResolvedValue(undefined),
 }));
@@ -108,10 +100,6 @@ jest.mock('@server/services/SocketService/confirmation', () => ({
 jest.mock('@server/services/SocketService/store', () => ({
   getSession: jest.fn(),
   setSessionParticipants: jest.fn(),
-}));
-
-jest.mock('@server/services/SocketService/handlers/compactHandlers', () => ({
-  isThreadCompacting: jest.fn().mockReturnValue(false),
 }));
 
 jest.mock('@server/services/SocketService/abortStore', () => ({

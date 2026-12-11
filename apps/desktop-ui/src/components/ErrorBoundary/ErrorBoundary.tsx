@@ -62,13 +62,13 @@ export class ErrorBoundary extends Component<Props, State> {
 
     return (
       <div className={styles.root}>
-        <div className={styles.inner}>
+        <div className={styles.card}>
           <span className={styles.icon}>&#x26A0;</span>
-          <p className={styles.heading}>
+          <p className={styles.title}>
             {label ? `${label} failed to render` : 'Something went wrong'}
           </p>
-          <p className={styles.detail}>{error.message}</p>
-          <button className={styles.resetBtn} onClick={this.handleReset}>
+          <p className={styles.message}>{error.message}</p>
+          <button className={styles.button} onClick={this.handleReset}>
             Try again
           </button>
         </div>

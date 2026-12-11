@@ -6,6 +6,7 @@
 // API contract types
 export type {
   SnagletAgent,
+  HomeThreadSummary,
   HealthResponse,
   ApiSuccess,
   ApiFailure,
@@ -93,7 +94,6 @@ export { CONVERSATION_STOP_REASON_COPY, CONVERSATION_STOP_CONTINUABLE } from './
 // Model / provider metadata
 export type {
   ContextCompressionMeta,
-  SummaryMeta,
   ModelEntitlementMeta,
   ModelMetadata,
   ProviderDefaultMetadata,
@@ -110,6 +110,9 @@ export type {
   RunErrorKind,
   SocketErrorMsg,
   SocketThreadMemoryExtractionMsg,
+  SocketThreadCompactingMsg,
+  SocketThreadCompactedMsg,
+  CompactionReason,
 } from './socket';
 
 // Static tool execution metadata (declared in definition.ts, drives the panel)

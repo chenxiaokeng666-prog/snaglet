@@ -2,7 +2,7 @@ import { Messages } from '@snaglet/db/tables/messages';
 import { readTrimmedString, clamp } from '@snaglet/shared/utils';
 import type { ToolHandler } from '@server/services/ToolService/types';
 import { isAgentRunEndedRow } from '@server/services/SocketService/agentRunEnded';
-import { assertNotDmThread } from '@server/services/ToolService/lib/targetThread';
+import { assertNotHomeThread } from '@server/services/ToolService/lib/targetThread';
 
 /** Clamp a count param to [0, 49]. Defaults to `fallback` when absent/invalid. */
 function resolveCount(value: unknown, fallback: number): number {
@@ -35,7 +35,7 @@ const tool: ToolHandler = async (input, _settings, context) => {
   // anchor lookup above is untouched, so a window anchored on a footer row
   // still resolves (the footer itself is just omitted from `messages`).
   const messages = window.messages.filter((message) => !isAgentRunEndedRow(message));
-  await assertNotDmThread('thread op:read', anchor.threadId, context, { allowOwnThread: true });
+  await assertNotHomeThread('thread op:read', anchor.threadId, context, { allowOwnThread: true });
 
   return JSON.stringify({
     success: true,

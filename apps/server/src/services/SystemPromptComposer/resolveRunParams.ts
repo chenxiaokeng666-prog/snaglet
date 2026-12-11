@@ -63,9 +63,9 @@ export async function resolveRunParams(
   try {
     const coords = await loadThreadCoordinates(input.threadId);
     if (coords.threadTitle) params.thread_title = coords.threadTitle;
-    // A DM / home thread has one agent and no routing: never mention a mode.
-    if (coords.dispatchMode && !coords.isDm) params.thread_routing = coords.dispatchMode;
-    if (coords.isDm) params.thread_is_dm = 'true';
+    // A home thread has one agent and no routing: never mention a mode.
+    if (coords.dispatchMode && !coords.isHomeThread) params.thread_routing = coords.dispatchMode;
+    if (coords.isHomeThread) params.thread_is_home = 'true';
     // A flat thread still has a location ("workspace (no project)"); only a
     // missing thread row leaves the slot empty.
     if (coords.threadFound) params.thread_path = formatLocationPath(coords.breadcrumb);

@@ -224,14 +224,14 @@ describe('archive route thread execution purge', () => {
     expect(purgeAgent).not.toHaveBeenCalled();
   });
 
-  it('skips an archived agent whose DM threads cannot be deleted and sweeps the others', async () => {
+  it('skips an archived agent whose home thread cannot be deleted and sweeps the others', async () => {
     listArchivedAgents.mockResolvedValueOnce([
       { id: 'test-agent-a' },
       { id: 'test-agent-b' },
       { id: 'test-agent-c' },
     ]);
     purgeAgent.mockImplementation(async (id: unknown) => {
-      if (id === 'test-agent-b') throw new ConflictError('Thread thread-dm-1 has an active run');
+      if (id === 'test-agent-b') throw new ConflictError('Thread thread-home-1 has an active run');
       return { originalName: String(id) };
     });
 

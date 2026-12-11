@@ -1,5 +1,5 @@
 import type { DbQueryable } from '@snaglet/db/db';
-import { quoteIdentifier } from '@snaglet/db/sql-utils';
+import { likeLiteral, quoteIdentifier } from '@snaglet/db/sql-utils';
 import { CUSTOM_TABLES_SCHEMA, ENTRY_POSITION_COLUMN } from '@snaglet/db/tables/table_catalog';
 import { itemTitleMatch } from '@snaglet/db/tables/table_references';
 import {
@@ -15,11 +15,6 @@ import { isRange, physicalTable, zoneLiteral } from '../table_fields/fieldSchema
 import { entryBadRequest, type EntrySchema } from './entrySchema';
 import { entrySortOrder } from './entrySort';
 import { entryWhereCondition } from './entryWhere';
-
-/** `value` as a literal ILIKE pattern body: `\`, `%` and `_` escaped. */
-export function likeLiteral(value: string): string {
-  return value.replace(/[\\%_]/g, '\\$&');
-}
 
 /**
  * Fuzzy Name matching: pg_trgm `word_similarity(term, name)` at or above this

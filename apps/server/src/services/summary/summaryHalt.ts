@@ -10,7 +10,7 @@
  */
 
 import { getErrorMessage } from '@snaglet/shared/utils';
-import type { GenerateSummaryOutcome } from '@server/services/SummaryService';
+import type { HistorySummaryResult } from './historyCompactionSummary';
 import { logger } from '@server/config/logger';
 import { notificationService } from '@server/services/NotificationService';
 import { isHelperThread } from '@server/services/subagents/helperVisibility';
@@ -56,9 +56,8 @@ export interface RaiseSummaryHaltInput {
 
 /**
  * Skip reasons that mean the compaction path is broken, mapped to the shape
- * the user is shown. Everything absent is a benign or policy outcome
- * (no-new-messages, folded, in-flight, compaction disabled, quality-floor)
- * and must never halt a thread.
+ * the user is shown. Everything absent (quality-floor) is a rejected reply,
+ * not a broken model, and must never halt a thread.
  */
 const HALT_REASONS: Readonly<Record<string, SummaryHaltKind>> = {
   'no-model-for-agent': 'not-configured',
@@ -69,18 +68,20 @@ const HALT_REASONS: Readonly<Record<string, SummaryHaltKind>> = {
   'generation-failed': 'model-failing',
 };
 
+/** A summary pass that could not write a summary. */
+export type SummaryFailure = Extract<HistorySummaryResult, { ok: false }>;
+
 /**
- * Raise a halt when this summary outcome means the thread cannot compact.
- * Returns the halt, or null when the outcome was benign.
+ * Raise a halt when this failure means the thread cannot compact.
+ * Returns the halt, or null when the failure was benign.
  *
- * The single entry point for run-attached callers, so "which skips are fatal"
- * is decided in one table instead of at each call site.
+ * The single entry point, so "which failures are fatal" is decided in one
+ * table instead of at each call site.
  */
 export async function haltOnSummaryFailure(
-  outcome: GenerateSummaryOutcome,
+  outcome: SummaryFailure,
   context: { threadId: string; agentId?: string | null; agentName?: string | null }
 ): Promise<SummaryHalt | null> {
-  if (outcome.status !== 'skipped') return null;
   // A lookup that could not complete (database unreachable) says nothing
   // about the configured model; the next pass retries.
   if (outcome.retryable) {
@@ -93,7 +94,7 @@ export async function haltOnSummaryFailure(
   const kind = HALT_REASONS[outcome.reason];
   if (!kind) return null;
   // A subagent helper's thread is hidden: a halt there would stop it with no
-  // one able to see why. It carries on with its replay digest instead.
+  // one able to see why. It carries on with compression's synthesized summary.
   if (await isHelperThread(context.threadId)) {
     logger.warn(
       `[summary-halt] helper thread ${context.threadId}: summary unavailable, not halting — ` +

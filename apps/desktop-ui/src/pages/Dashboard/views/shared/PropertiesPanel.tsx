@@ -41,10 +41,6 @@ interface PropertiesPanelProps {
   /** Extra pane-topbar controls placed before the Properties toggle. Rendered
    *  live through a portal, so callers pass plain JSX (no memoizing). */
   topbarActions?: ReactNode;
-  /** Fixed right-edge topbar controls placed before the toggle (e.g. a
-   *  view-mode switch). The toggle itself always pins to the right edge so
-   *  a skinny pane never scrolls it out of view. Memoize this one. */
-  rightActions?: ReactNode;
   /** A short state worth seeing while closed (e.g. "save failed"). */
   badge?: ReactNode;
   /** Extra class on the outer shell (the view's own root layout). */
@@ -70,7 +66,6 @@ export const PropertiesPanel: FC<PropertiesPanelProps> = ({
   children,
   panel,
   topbarActions,
-  rightActions,
   badge,
   className,
   defaultOpen = false,
@@ -111,15 +106,7 @@ export const PropertiesPanel: FC<PropertiesPanelProps> = ({
   );
   usePaneChromeActions(useMemo(() => <span ref={setSlot} className={styles.topbarSlot} />, []));
   usePaneChromeActions(
-    useMemo(
-      () => (
-        <>
-          {rightActions}
-          {toggle}
-        </>
-      ),
-      [open, rightActions]
-    ),
+    useMemo(() => toggle, [open]),
     { zone: 'right' }
   );
 
@@ -149,7 +136,6 @@ export const PropertiesPanel: FC<PropertiesPanelProps> = ({
         <div className={styles.strip} data-testid="properties-strip">
           {topbarActions}
           {badge}
-          {rightActions}
           {toggle}
         </div>
       )}

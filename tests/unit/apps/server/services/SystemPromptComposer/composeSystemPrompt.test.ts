@@ -10,7 +10,6 @@
 
 const mockIsSemanticSearch = jest.fn();
 const mockAgentGet = jest.fn();
-const mockGetThreadSummary = jest.fn();
 const mockBuildPriorRunHint = jest.fn();
 
 jest.mock('@server/services/SystemPromptComposer/blocks/toolCatalogBlock', () => {
@@ -41,12 +40,6 @@ jest.mock('@server/services/AgentService', () => ({
   agentService: { get: (...args: unknown[]) => mockAgentGet(...args) },
 }));
 
-jest.mock('@server/services/SummaryService', () => ({
-  summaryService: {
-    getThreadSummary: (...args: unknown[]) => mockGetThreadSummary(...args),
-  },
-}));
-
 jest.mock('@server/services/SocketService/handlers/chatPhases/buildPriorRunHint', () => ({
   buildPriorRunHint: (...args: unknown[]) => mockBuildPriorRunHint(...args),
 }));
@@ -64,12 +57,10 @@ import {
 beforeEach(() => {
   mockIsSemanticSearch.mockReset();
   mockAgentGet.mockReset();
-  mockGetThreadSummary.mockReset();
   mockBuildPriorRunHint.mockReset();
 
   // Deterministic defaults: no summary, no prior-run hint, peers resolve to
   // fixed names. Individual tests set the embeddings toggle.
-  mockGetThreadSummary.mockResolvedValue(null);
   mockBuildPriorRunHint.mockResolvedValue(null);
   mockAgentGet.mockImplementation(async (id: string) => GROUP_PEERS[id]);
 });

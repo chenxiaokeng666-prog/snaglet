@@ -31,8 +31,8 @@ export interface ThreadCoordinates {
   threadTitle: string | null;
   /** Routing mode (`broadcast` / `mention` style dispatch_mode value). */
   dispatchMode: string | null;
-  /** True for a DM / home thread (`threads.kind = 'dm'`): routing never applies. */
-  isDm: boolean;
+  /** True for a home thread (`threads.kind = 'home'`): routing never applies. */
+  isHomeThread: boolean;
   /** The thread's project container id, or null for a flat thread. */
   projectId: string | null;
   /**
@@ -132,7 +132,7 @@ export async function loadThreadCoordinates(threadId: string): Promise<ThreadCoo
     threadFound: thread !== null,
     threadTitle: thread?.title ?? null,
     dispatchMode: thread?.dispatch_mode ?? null,
-    isDm: thread?.kind === 'dm',
+    isHomeThread: thread?.kind === 'home',
     projectId: thread?.project_id ?? null,
     breadcrumb,
     participants,

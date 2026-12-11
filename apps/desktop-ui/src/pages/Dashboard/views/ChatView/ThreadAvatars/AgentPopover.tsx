@@ -28,7 +28,7 @@ interface AgentPopoverProps {
   view: AgentPopoverView;
   onViewChange: (view: AgentPopoverView) => void;
   compacting: boolean;
-  /** False hides "Remove from thread" (a DM's membership is fixed). */
+  /** False hides "Remove from thread" (a home thread's membership is fixed). */
   canRemove: boolean;
   focusMemoryId: string | null;
   focusSummaryId: string | null;

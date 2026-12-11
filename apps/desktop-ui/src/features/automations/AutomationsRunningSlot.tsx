@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FC } from 'react';
 import type { AutomationRecord } from '@snaglet/shared/types';
 import { SwirlIcon } from '@desktop/components/Icons';
-import { formatElapsed } from '@desktop/components/StatusBar/consumers/ActiveAgentsPopover';
+import { formatElapsed } from '@desktop/utils/formatElapsed';
 import { useStatusBarSlot } from '@desktop/components/StatusBar/StatusBarContext';
 import type { StatusBarSlot } from '@desktop/components/StatusBar';
 import { useDashboardNavigation } from '@desktop/pages/Dashboard/selection/DashboardNavigationContext';

@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, type FC, type ReactNode } from 'react';
 import { formatRelativeTime } from '@snaglet/shared/utils';
 import { ChatBubbleIcon, DocIcon, PlusIcon } from '@desktop/components/Icons';
-import { DmAvatar } from '@desktop/features/dms';
+import { PartyAvatar } from '@desktop/features/home-thread';
 import { cn } from '@desktop/utils/classNames';
 import { SectionLabel, SectionState } from './HubSection';
 import { PinIcon } from './hubIcons';
@@ -218,9 +218,8 @@ const ThreadGlyph: FC<{ row: HubThreadRow }> = ({ row }) => {
   const [first] = row.agents;
   if (!first) return <ChatBubbleIcon />;
   return (
-    <DmAvatar
+    <PartyAvatar
       party={{
-        kind: 'agent',
         agentId: first.id,
         cursorSpec: first.cursorSpec,
         avatarUrl: first.avatarUrl,

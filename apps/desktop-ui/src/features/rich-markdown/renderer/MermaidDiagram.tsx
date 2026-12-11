@@ -12,6 +12,7 @@ import {
 import { findNodeTitle } from '@desktop/pages/Dashboard/chrome/PathHeader/nodeAncestors';
 import { WHEEL_SCROLL_X_PROPS } from '@desktop/utils/horizontalWheelScroll';
 import { Chip } from './Chip';
+import { CodeCopyButton } from '@desktop/components/CodeBlock';
 import {
   extractMermaidChips,
   mermaidChipSlot,
@@ -162,9 +163,11 @@ function viewportStyle(size: Rendered['size']): CSSProperties | undefined {
 export function MermaidDiagram({
   source,
   showSource = true,
+  showCopy = false,
 }: {
   source: string;
   showSource?: boolean;
+  showCopy?: boolean;
 }) {
   const [result, setResult] = useState<Result | null>(null);
   const [enlarged, setEnlarged] = useState(false);
@@ -221,39 +224,46 @@ export function MermaidDiagram({
 
   return (
     <figure className={styles.diagram} aria-label="Mermaid diagram">
-      {displayed ? (
-        <div
-          className={styles.viewport}
-          data-mermaid-viewport=""
-          data-sized={displayed.size ? '' : undefined}
-          style={viewportStyle(displayed.size)}
-          onDragStartCapture={preventPreviewDrag}
-        >
-          <ZoomableImage
-            src={displayed.src}
-            alt="Mermaid diagram"
-            className={styles.canvas}
-            imageDataAttributes={MERMAID_PREVIEW_IMAGE}
-            overlay={overlay}
-          />
-          <Tooltip label="Open larger" side="top">
-            <Button
-              variant="ghost"
-              size="xs"
-              iconOnly
-              className={styles.enlarge}
-              aria-label="Open diagram larger"
-              onClick={() => setEnlarged(true)}
-            >
-              <ExpandIcon />
-            </Button>
-          </Tooltip>
+      <div className={styles.stage}>
+        {displayed ? (
+          <div
+            className={styles.viewport}
+            data-mermaid-viewport=""
+            data-sized={displayed.size ? '' : undefined}
+            style={viewportStyle(displayed.size)}
+            onDragStartCapture={preventPreviewDrag}
+          >
+            <ZoomableImage
+              src={displayed.src}
+              alt="Mermaid diagram"
+              className={styles.canvas}
+              imageDataAttributes={MERMAID_PREVIEW_IMAGE}
+              overlay={overlay}
+            />
+          </div>
+        ) : (
+          <p role="status">
+            {current?.error ? 'Unable to render Mermaid diagram.' : 'Rendering diagram…'}
+          </p>
+        )}
+        <div className={styles.actions}>
+          {showCopy && <CodeCopyButton source={source} variant="toolbar" />}
+          {displayed && (
+            <Tooltip label="Open larger" side="top">
+              <Button
+                variant="ghost"
+                size="xs"
+                iconOnly
+                className={styles.enlarge}
+                aria-label="Open diagram larger"
+                onClick={() => setEnlarged(true)}
+              >
+                <ExpandIcon />
+              </Button>
+            </Tooltip>
+          )}
         </div>
-      ) : (
-        <p role="status">
-          {current?.error ? 'Unable to render Mermaid diagram.' : 'Rendering diagram…'}
-        </p>
-      )}
+      </div>
       {displayed && !current && <p role="status">Updating diagram…</p>}
       {current?.error && <p className={styles.error}>{current.error}</p>}
       {showSource && (

@@ -1,6 +1,7 @@
 import type { SnagletAgent } from '@snaglet/shared/types';
 import type { ActiveWorkItem } from '@snaglet/shared/types/workspace-events';
 import { fetchData, getApiUrl } from './core';
+import type { HomeThreadSummary } from './types';
 
 /**
  * PATCH body for an agent. `role` may be `null` to clear it: the read shape
@@ -36,4 +37,9 @@ export const agentsApi = {
       body: JSON.stringify(data),
     }),
   delete: (id: string) => fetchData<null>(getApiUrl(`/agents/${id}`), { method: 'DELETE' }),
+  /** The agent's home thread. Every agent has exactly one. */
+  getHomeThread: (id: string) =>
+    fetchData<{ thread: HomeThreadSummary }>(getApiUrl(`/agents/${id}/home-thread`)).then(
+      (data) => data.thread
+    ),
 };

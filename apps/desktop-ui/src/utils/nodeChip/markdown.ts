@@ -5,7 +5,7 @@
 // resolved at render time).
 
 import type { NodeChipData } from './payload';
-import { escapeRegex, LINK_LABEL_SOURCE } from '@snaglet/shared/utils';
+import { escapeMarkdownLinkLabel, escapeRegex, LINK_LABEL_SOURCE } from '@snaglet/shared/utils';
 import { KIND_TO_SCHEME, isIncludableKind } from './kinds';
 import { nodeTitle } from './title';
 import { filePathToChipHref, folderPathToChipHref } from './filePath';
@@ -14,8 +14,7 @@ import { filePathToChipHref, folderPathToChipHref } from './filePath';
  *  `[...]` portion of the markdown syntax. `[` needs escaping too: a title
  *  like `[DRAFT] Memo` would otherwise open a nested bracket pair and the
  *  link fails to parse at all (stray leading text + broken chip). */
-export const escapeChipTitle = (title: string): string =>
-  title.replace(/[\r\n]+/g, ' ').replace(/[[\]\\]/g, '\\$&');
+export const escapeChipTitle = (title: string): string => escapeMarkdownLinkLabel(title);
 
 /** Inverse of {@link escapeChipTitle} for a parsed `[...]` chip label. */
 export const unescapeChipTitle = (title: string): string => title.replace(/\\([[\]\\])/g, '$1');

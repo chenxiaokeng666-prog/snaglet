@@ -305,11 +305,11 @@ export function registerThreadCrudRoutes(router: Router): void {
         maxTotalOutputTokens !== undefined
       ) {
         const prior = await Threads.findById(req.params.id);
-        // A DM / home thread holds the user and one agent, so routing never
+        // A home thread holds the user and one agent, so routing never
         // applies; a change would only narrate a mode into its history.
-        if (dispatchMode !== undefined && prior?.kind === 'dm') {
+        if (dispatchMode !== undefined && prior?.kind === 'home') {
           throw new AppError(
-            'dispatch_mode applies to group threads; a DM or home thread has no routing.',
+            'dispatch_mode applies to group threads; a home thread has no routing.',
             ErrorCode.VALIDATION_ERROR,
             HTTP_STATUS.BAD_REQUEST
           );

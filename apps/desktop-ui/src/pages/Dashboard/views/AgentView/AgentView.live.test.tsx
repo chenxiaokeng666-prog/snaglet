@@ -87,7 +87,7 @@ vi.mock('./AgentMcpServers.js', () => ({ AgentMcpServers: () => null }));
 vi.mock('./AgentUtilityModelOverride.js', () => ({ AgentUtilityModelOverride: () => null }));
 vi.mock('@desktop/features/voice/index.js', () => ({ VoicePicker: () => null }));
 vi.mock('./AgentMemoriesTab', () => ({ AgentMemoriesTab: () => null }));
-vi.mock('./AgentDmsTab', () => ({ AgentDmsTab: () => null }));
+vi.mock('./AgentHomeTab', () => ({ AgentHomeTab: () => null }));
 
 const get = vi.mocked(agentsApi.get);
 const update = vi.mocked(agentsApi.update);

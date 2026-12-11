@@ -340,11 +340,12 @@ export async function cloneNode(
       HTTP_STATUS.NOT_FOUND
     );
   }
-  // A DM thread is a private two-party conversation: a copy would be an
-  // empty chat thread (the copy writes explicit columns), so refuse instead.
-  if (source.kind === 'thread' && (source.row as ThreadRow).kind === 'dm') {
+  // A home thread is its agent's one thread: a copy would be a second home
+  // thread or an empty chat thread (the copy writes explicit columns), so
+  // refuse; forking the home thread is how its history is copied.
+  if (source.kind === 'thread' && (source.row as ThreadRow).kind === 'home') {
     throw new AppError(
-      `Node ${input.sourceId} is a direct message thread and cannot be copied.`,
+      `Node ${input.sourceId} is a home thread and cannot be copied; fork it instead.`,
       ErrorCode.VALIDATION_ERROR,
       HTTP_STATUS.BAD_REQUEST
     );

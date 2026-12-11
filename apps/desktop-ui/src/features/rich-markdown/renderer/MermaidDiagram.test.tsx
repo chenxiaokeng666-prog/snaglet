@@ -150,6 +150,30 @@ describe('MermaidDiagram', () => {
     expect(screen.getByText('Diagram source').closest('details')).not.toHaveAttribute('open');
   });
 
+  it.each([true, false])(
+    'copies the original source when diagram rendering succeeds: %s',
+    async (succeeds) => {
+      const source = 'graph TD\n  A --> B';
+      if (!succeeds) mockedRender.mockRejectedValueOnce(new Error('render failed'));
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      vi.stubGlobal('navigator', { clipboard: { writeText } });
+      try {
+        render(<MermaidDiagram source={source} showCopy />);
+        const button = screen.getByRole('button', { name: 'Copy code' });
+        button.focus();
+        await act(async () => {
+          fireEvent.click(button);
+        });
+        expect(writeText).toHaveBeenCalledWith(source);
+        await finishDebounce();
+        expect(button).toHaveFocus();
+        expect(button).toHaveAttribute('title', 'Copied!');
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    }
+  );
+
   it('shows errors as text with expanded source and recovers after an edit', async () => {
     mockedRender.mockRejectedValueOnce(new Error('<script>bad syntax</script>'));
     const { rerender, container } = render(<MermaidDiagram source="broken" />);

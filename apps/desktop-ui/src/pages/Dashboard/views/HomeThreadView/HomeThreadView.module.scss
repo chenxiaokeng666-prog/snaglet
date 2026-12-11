@@ -1,0 +1,99 @@
+@use '../../../../styles/abstracts' as *;
+
+// HomeThreadView layout:
+//   .shell
+//     .header           (the agent's avatar, title, Fork + Clear)
+//     .chat             (message list + prompts + the agent's avatar over the
+//                        composer)
+
+.shell {
+  // Same container name as ChatView: the shared composer sizes itself by it.
+  container: chat-shell / size;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--color-background);
+}
+
+.header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--color-border-subtle);
+
+  // Too narrow for title + buttons: the row scrolls sideways instead of
+  // clipping the buttons.
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+
+  @include layout-scrollbar-hidden;
+}
+
+// The agent's and user's avatars, overlapping a little like a chat-app header.
+.parties {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+
+  > * + * {
+    margin-left: -6px;
+  }
+}
+
+.title {
+  @include layout-truncate;
+
+  flex: 1 1 auto;
+  min-width: 8ch;
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.actions {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+
+  > * {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+}
+
+// The Fork button carries two labels: the full phrase on a wide pane and a
+// one-word "Fork" once the header gets tight, so Clear is never pushed out of
+// reach. A container query on the shell (named `chat-shell`) swaps them; the
+// button's aria-label stays the full phrase for a stable accessible name.
+.forkLabelShort {
+  display: none;
+}
+
+@container chat-shell (max-width: 560px) {
+  .forkLabelLong {
+    display: none;
+  }
+
+  .forkLabelShort {
+    display: inline;
+  }
+}
+
+.chat {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}

@@ -22,7 +22,7 @@ import type { BlockBuilder, SystemPromptContext } from '../types';
 
 /** One line per on-demand built-in, in ON_DEMAND_BUILTIN_TOOL_ORDER. */
 export const BUILTIN_TOOL_SUMMARIES: Readonly<Record<string, string>> = Object.freeze({
-  thread: 'read, create or update threads, post into another thread, send DMs.',
+  thread: 'read, create or update threads, post into another thread.',
   subagent: 'hand a self-contained task to a helper that works in parallel.',
   calendar: 'events, reminders and what is on in a date range.',
   automation: 'wake yourself later or on a schedule.',

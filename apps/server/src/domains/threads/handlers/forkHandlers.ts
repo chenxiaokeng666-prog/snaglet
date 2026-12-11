@@ -11,7 +11,7 @@ import { redispatchPersistedMessage } from '@server/services/SocketService/dispa
 import { forkHomeThread } from '../forkThread';
 
 /**
- * POST /threads/:id/fork — fork a home thread / user↔agent DM into a real
+ * POST /threads/:id/fork — fork a home thread into a
  * workspace thread (see forkThread.ts). Body: { title, projectId? }.
  *
  * On success emits the same realtime trio a normal thread create does, so the

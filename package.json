@@ -1,6 +1,6 @@
 {
   "name": "snaglet",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": true,
   "license": "MIT",
   "description": "Snaglet — a desktop app where you and a team of AI agents share one workspace, kept in a PostgreSQL database on your own machine.",
@@ -62,7 +62,8 @@
     "test:tool-registry": "pnpm --filter @snaglet/server audit:tool-registry",
     "version:set": "node scripts/release/set-version.mjs",
     "release:next-tag": "node scripts/release/tags.mjs",
-    "test:build-profiles": "tsx --test tests/build/build-profiles.test.ts tests/build/native-helpers.test.ts tests/build/packaged-app-smoke.test.ts tests/build/desktop-build-sdk.test.ts tests/build/rust-toolchain.test.ts tests/build/desktop-bundle-no-console.test.ts tests/build/no-colocated-jest-tests.test.ts tests/build/preview-scratch.test.ts tests/build/ensure-dev-env.test.ts tests/build/release-contracts.test.ts tests/build/release-updater.test.ts tests/build/release-tags.test.ts tests/build/docs-gate.test.ts tests/build/db-chain.test.ts tests/build/install-app.test.ts",
+    "release:notes": "node scripts/release/release-notes.mjs draft",
+    "test:build-profiles": "tsx --test tests/build/build-profiles.test.ts tests/build/native-helpers.test.ts tests/build/packaged-app-smoke.test.ts tests/build/desktop-build-sdk.test.ts tests/build/rust-toolchain.test.ts tests/build/desktop-bundle-no-console.test.ts tests/build/no-colocated-jest-tests.test.ts tests/build/preview-scratch.test.ts tests/build/ensure-dev-env.test.ts tests/build/release-contracts.test.ts tests/build/release-updater.test.ts tests/build/release-tags.test.ts tests/build/release-notes.test.ts tests/build/docs-gate.test.ts tests/build/db-chain.test.ts tests/build/install-app.test.ts",
     "test:desktop-stage": "pnpm stage:desktop && tsx build/scripts/verify-desktop-stage-determinism.ts && tsx build/scripts/verify-desktop-stage.ts",
     "verify:changed": "tsx scripts/verify-changed.ts",
     "verify": "pnpm build && pnpm typecheck:all && pnpm test:package-exports && pnpm test:tool-registry && pnpm test:ui && pnpm test",

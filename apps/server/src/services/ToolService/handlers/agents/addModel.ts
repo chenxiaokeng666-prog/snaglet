@@ -10,6 +10,7 @@
 import { Models } from '@snaglet/db/tables/models';
 import { Providers } from '@snaglet/db/tables/providers';
 import type { ModelMetadata } from '@snaglet/shared/types';
+import { asTrimmedString, isRecord } from '@snaglet/shared/utils';
 import type { ToolHandler } from '@server/services/ToolService/types';
 import { emitModelsChanged } from '@server/realtime/surfaces/models';
 
@@ -21,10 +22,6 @@ const EMBEDDING_MODELS_NOT_SUPPORTED =
   'setup. op add takes chat models only, so `model_type: "embedding"` and `dimensions` are not ' +
   'supported. Nothing was changed.';
 
-function str(v: unknown): string | undefined {
-  return typeof v === 'string' && v.trim() ? v.trim() : undefined;
-}
-
 /** undefined when absent; an error string when present but invalid. */
 function posInt(v: unknown, name: string): number | undefined | string {
   if (v == null) return undefined;
@@ -34,16 +31,12 @@ function posInt(v: unknown, name: string): number | undefined | string {
   return v;
 }
 
-function isObj(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null && !Array.isArray(v);
-}
-
-const META_KEYS = new Set(['safetyMarginPct', 'cacheTtl', 'contextCompression', 'summary']);
+const META_KEYS = new Set(['safetyMarginPct', 'cacheTtl', 'contextCompression']);
 
 /** Validate the agent-supplied metadata; returns the clean object or an error string. */
 export function parseModelMetadata(raw: unknown): ModelMetadata | string {
   if (raw == null) return {};
-  if (!isObj(raw)) return '`metadata` must be an object.';
+  if (!isRecord(raw)) return '`metadata` must be an object.';
   const unknownKeys = Object.keys(raw).filter((k) => !META_KEYS.has(k));
   if (unknownKeys.length) {
     return `Unsupported metadata key(s): ${unknownKeys.join(', ')}. Allowed: ${[...META_KEYS].join(', ')}.`;
@@ -61,7 +54,7 @@ export function parseModelMetadata(raw: unknown): ModelMetadata | string {
   }
   if (raw.contextCompression != null) {
     const c = raw.contextCompression;
-    if (!isObj(c)) return '`metadata.contextCompression` must be an object.';
+    if (!isRecord(c)) return '`metadata.contextCompression` must be an object.';
     const extra = Object.keys(c).filter((k) => k !== 'tokenBudgetRatio' && k !== 'tailMessages');
     if (extra.length) return `Unsupported contextCompression key(s): ${extra.join(', ')}.`;
     const cc: NonNullable<ModelMetadata['contextCompression']> = {};
@@ -81,28 +74,12 @@ export function parseModelMetadata(raw: unknown): ModelMetadata | string {
     }
     out.contextCompression = cc;
   }
-  if (raw.summary != null) {
-    const s = raw.summary;
-    if (!isObj(s)) return '`metadata.summary` must be an object.';
-    const extra = Object.keys(s).filter((k) => k !== 'maxWords' && k !== 'tokenThreshold');
-    if (extra.length) return `Unsupported summary key(s): ${extra.join(', ')}.`;
-    const sm: NonNullable<ModelMetadata['summary']> = {};
-    for (const k of ['maxWords', 'tokenThreshold'] as const) {
-      if (s[k] == null) continue;
-      const v = s[k];
-      if (typeof v !== 'number' || !Number.isInteger(v) || v < 1) {
-        return `\`metadata.summary.${k}\` must be a positive integer.`;
-      }
-      sm[k] = v;
-    }
-    out.summary = sm;
-  }
   return out;
 }
 
 const handler: ToolHandler = async (input) => {
-  const providerId = str(input.provider_id);
-  const modelId = str(input.model_id);
+  const providerId = asTrimmedString(input.provider_id);
+  const modelId = asTrimmedString(input.model_id);
   if (!providerId || !modelId) return fail('`provider_id` and `model_id` are required.');
 
   // A caller may still send `model_type: "llm"`; that is harmless.
@@ -137,7 +114,7 @@ const handler: ToolHandler = async (input) => {
   const row = await Models.createModel(
     providerId,
     modelId,
-    str(input.display_name),
+    asTrimmedString(input.display_name),
     metadata,
     ctx as number | undefined,
     maxOut as number | undefined

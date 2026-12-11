@@ -500,8 +500,7 @@ async function executeTrim(
   //     removed it may describe turns that are gone, and a kept cut would also keep hiding the
   //     units before it. Clearing the column makes replay use the retained history in full, and
   //     the next fold summarizes what is still there. The text stays as an ordinary summary. Its
-  //     coverage is zeroed with the column: it counts replay units, not messages, so it must not
-  //     feed the digest's watermark as a message count.
+  //     coverage is zeroed with the column: it counts replay units, which no longer line up.
   if (removedMessageIds.length > 0) {
     await tx.query(
       `UPDATE public.thread_summaries
@@ -530,11 +529,9 @@ async function executeTrim(
     summariesDeleted = res.rowCount ?? 0;
   }
 
-  // 4. Coverage repair on kept summaries. `messages_covered` and
-  // `last_message_id` are where SummaryService.generateSummary resumes; left as
-  // is they would count and point at deleted messages. Zero plus a NULL anchor
-  // means "covers none of the remaining messages", so the next Compact reads
-  // the whole retained transcript and appends to the existing summary. `version` and
+  // 4. Coverage repair on kept summaries. Left as is, `messages_covered` and
+  // `last_message_id` would count and point at deleted messages. Zero plus a NULL
+  // anchor means "covers none of the remaining messages". `version` and
   // `is_current` stay: clearing `is_current` would hide the memory from prompts.
   let summariesRepaired = 0;
   if (repairedSummaryIds.length > 0) {

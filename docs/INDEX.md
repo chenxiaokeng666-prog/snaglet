@@ -5,7 +5,7 @@ and points at the code that owns it.
 
 ## The parts of Snaglet
 
-- [Threads](./threads.md) - group threads, routing, mentions and direct messages.
+- [Threads](./threads.md) - group threads, routing, mentions and home threads.
 - [Docs](./docs.md) - markdown docs, the editor, versions and links.
 - [Tables](./tables.md) - tables you design, views, relations and repeating dates.
 - [Calendars](./calendars.md) - calendars, events and reminders.

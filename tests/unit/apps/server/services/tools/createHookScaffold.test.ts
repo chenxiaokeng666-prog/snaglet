@@ -23,7 +23,7 @@ describe('hook tool, op create scaffold', () => {
     await rm(outDir, { recursive: true, force: true });
   });
 
-  it('generates a hook that actually compiles against the vendored SDK', async () => {
+  it('generates a hook that actually compiles against the embedded SDK', async () => {
     const scaffold = await writeHookScaffold(hooksDir, {
       name: 'notify-on-task-done',
       description: 'Says something when a task row changes.',

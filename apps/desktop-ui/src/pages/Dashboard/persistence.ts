@@ -37,7 +37,6 @@ const paneKinds = {
   calendar: true,
   cli: true,
   container: true,
-  dm: true,
   doc: true,
   embeddings: true,
   file: true,

@@ -102,8 +102,9 @@ and the reference linter, since replies are stored as written
 ## Rules for contributors
 
 - Put per-turn data in the turn-context message and thread state changes in a `thread_event` row.
-- A system block may branch only on facts fixed for an agent or a thread's life, such as a DM
-  thread, a helper agent or the agent's own tools. Never on the roster or per-turn data.
+- A system block may branch only on facts fixed for an agent or a thread's life, such as whether a
+  thread is a home thread, a helper agent or the agent's own tools. Never on the roster or
+  per-turn data.
 - Render deterministically: sort lists by id, with no timestamps, random ids or hashes.
 - Block builders never set `cache_control`. `composeSystemPrompt` marks the last system block,
   which keeps Anthropic at four markers.

@@ -200,28 +200,28 @@ describe('helper participant edit access', () => {
   });
 });
 
-describe('DM thread participants', () => {
+describe('home thread participants', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockFindThread.mockResolvedValue({ id: 'thread-dm-1', kind: 'dm', parentThreadId: null });
+    mockFindThread.mockResolvedValue({ id: 'thread-home-1', kind: 'home', parentThreadId: null });
     mockFindAgent.mockResolvedValue({ id: 'test-agent-c' });
   });
 
   it.each([{ agentId: 'test-agent-c' }, { userId: 'user-1' }])(
-    'refuses adding %o to a DM thread, which is exactly its two parties',
+    'refuses adding %o to a home thread, which belongs to its agent and the user',
     async (body) => {
-      const res = await request(app()).post('/threads/thread-dm-1/participants').send(body);
+      const res = await request(app()).post('/threads/thread-home-1/participants').send(body);
       expect(res.status).toBe(409);
-      expect(res.body.error.message).toMatch(/DM/);
+      expect(res.body.error.message).toMatch(/home thread/);
       expect(mockAdd).not.toHaveBeenCalled();
     }
   );
 
-  it('refuses removing a party from a DM thread, which would leave the pair one member', async () => {
+  it('refuses removing its agent from a home thread', async () => {
     mockRemove.mockResolvedValue(true);
-    const res = await request(app()).delete('/threads/thread-dm-1/participants/test-helper');
+    const res = await request(app()).delete('/threads/thread-home-1/participants/test-helper');
     expect(res.status).toBe(409);
-    expect(res.body.error.message).toMatch(/DM/);
+    expect(res.body.error.message).toMatch(/home thread/);
     expect(mockRemove).not.toHaveBeenCalled();
   });
 });

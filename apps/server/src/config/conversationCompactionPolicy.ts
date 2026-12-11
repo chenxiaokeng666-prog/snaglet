@@ -1,7 +1,6 @@
 /**
- * Thread-summary generation is enabled by default for backward compatibility.
- * Setting COMPACT_CONVERSATIONS=false is a hard process-level override: no
- * path may generate a thread_summary.
+ * Compaction is on by default. COMPACT_CONVERSATIONS=false is a hard
+ * process-level override: the compaction service folds nothing.
  *
  * Read the environment at call time rather than module load so every entry
  * point shares one policy and tests can restore process.env without resetting

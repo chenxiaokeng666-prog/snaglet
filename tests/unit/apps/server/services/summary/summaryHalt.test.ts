@@ -58,9 +58,9 @@ import {
   raiseSummaryHalt,
   resetSummaryHaltsForTests,
   summaryHaltRefusal,
+  type SummaryFailure,
   type SummaryHalt,
 } from '@server/services/summary/summaryHalt';
-import type { GenerateSummaryOutcome } from '@server/services/SummaryService';
 
 const THREAD = 'thread-halt-1';
 const AGENT = 'agent-1';
@@ -306,13 +306,13 @@ describe('idempotency', () => {
   });
 });
 
-describe('haltOnSummaryFailure — which outcomes are fatal', () => {
+describe('haltOnSummaryFailure — which failures are fatal', () => {
   const ctx = { threadId: THREAD, agentId: AGENT, agentName: 'Nova' };
 
-  it.each(['no-new-messages', 'in-flight', 'quality-floor', 'compact-conversations-disabled'])(
-    '%s is a normal outcome and never halts the thread',
+  it.each(['quality-floor'])(
+    '%s is a rejected reply and never halts the thread',
     async (reason) => {
-      const outcome = { status: 'skipped', reason } as GenerateSummaryOutcome;
+      const outcome = { ok: false, reason } as SummaryFailure;
       await expect(haltOnSummaryFailure(outcome, ctx)).resolves.toBeNull();
       expect(isThreadSummaryHalted(THREAD)).toBe(false);
       expect(abortThread).not.toHaveBeenCalled();
@@ -320,21 +320,10 @@ describe('haltOnSummaryFailure — which outcomes are fatal', () => {
     }
   );
 
-  it('a generated summary never halts', async () => {
-    const outcome: GenerateSummaryOutcome = {
-      status: 'generated',
-      providerId: 'ollama',
-      modelId: 'qwen2.5:3b',
-      summaryId: 's1',
-    };
-    await expect(haltOnSummaryFailure(outcome, ctx)).resolves.toBeNull();
-    expect(isThreadSummaryHalted(THREAD)).toBe(false);
-  });
-
   it.each(['no-model-for-agent', 'unsupported-provider', 'no-credentials', 'resolution-failed'])(
     '%s halts as never-configured',
     async (reason) => {
-      const outcome = { status: 'skipped', reason, detail: 'why' } as GenerateSummaryOutcome;
+      const outcome = { ok: false, reason, detail: 'why' } as SummaryFailure;
       await expect(haltOnSummaryFailure(outcome, ctx)).resolves.toMatchObject({
         kind: 'not-configured',
       });
@@ -343,8 +332,8 @@ describe('haltOnSummaryFailure — which outcomes are fatal', () => {
   );
 
   it('a retryable resolution-failed (the database was unreachable) never halts', async () => {
-    const outcome: GenerateSummaryOutcome = {
-      status: 'skipped',
+    const outcome: SummaryFailure = {
+      ok: false,
       reason: 'resolution-failed',
       detail: 'could not read credential cred-1: connection terminated',
       retryable: true,
@@ -360,7 +349,7 @@ describe('haltOnSummaryFailure — which outcomes are fatal', () => {
     const detail =
       "the anthropic credential selected for this agent's summary model (cred-deleted) no " +
       'longer exists — it was deleted. Choose another credential for it';
-    const outcome: GenerateSummaryOutcome = { status: 'skipped', reason: 'no-credentials', detail };
+    const outcome: SummaryFailure = { ok: false, reason: 'no-credentials', detail };
     const halt = await haltOnSummaryFailure(outcome, ctx);
     expect(halt).not.toBeNull();
     const refusal = summaryHaltRefusal(halt as SummaryHalt);
@@ -378,8 +367,8 @@ describe('haltOnSummaryFailure — which outcomes are fatal', () => {
   });
 
   it('generation-failed halts as model-failing and carries the model through', async () => {
-    const outcome: GenerateSummaryOutcome = {
-      status: 'skipped',
+    const outcome: SummaryFailure = {
+      ok: false,
       reason: 'generation-failed',
       detail: NOT_FOUND_404,
       providerId: 'anthropic',

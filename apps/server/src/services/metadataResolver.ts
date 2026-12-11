@@ -2,7 +2,7 @@
  * metadataResolver — walks the (provider, model) metadata chain.
  *
  * Chain: models.metadata -> providers.default_metadata -> caller's code defaults.
- * Shallow-merges per section (contextCompression, summary) so a model can override
+ * Shallow-merges the contextCompression section so a model can override
  * individual keys without having to redeclare the whole block.
  *
  * Caller-level overrides (agent config_json, thread agent override) sit *above*
@@ -29,10 +29,6 @@ export async function resolveModelMetadata(
     contextCompression: {
       ...providerMeta.contextCompression,
       ...modelMeta.contextCompression,
-    },
-    summary: {
-      ...providerMeta.summary,
-      ...modelMeta.summary,
     },
     // Scalars, not sections: model row wins over provider default.
     safetyMarginPct: modelMeta.safetyMarginPct ?? providerMeta.safetyMarginPct,

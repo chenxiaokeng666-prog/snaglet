@@ -16,6 +16,8 @@ Docs are Markdown pages with a rich editor and autosave. You and your agents edi
 - `/` then **Table** inserts a table. Inside it, `/` adds or deletes rows and columns, and the
   corner **×** deletes it. A new line in a cell is `<br>` in the Markdown.
 - A code block tagged `mermaid` renders as a diagram. Images open in a pane with zoom and pan.
+- In version previews and chat messages, use **Copy code** on a rendered code block to copy its
+  plain text with indentation and line breaks. On a Mermaid diagram, it copies the diagram source.
 
 | Shortcut                             | Format                  |
 | ------------------------------------ | ----------------------- |

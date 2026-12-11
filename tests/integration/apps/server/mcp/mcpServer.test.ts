@@ -109,6 +109,12 @@ describe('MCP server surface (/mcp)', () => {
       await pool.query(`DELETE FROM public.nodes WHERE id = ANY($1::text[])`, [createdNodeIds]);
     }
     if (createdAgentIds.length > 0) {
+      // An agent's home thread goes before the agent row it references.
+      await pool.query(
+        `DELETE FROM public.nodes WHERE id IN
+           (SELECT id FROM public.threads WHERE home_agent_id = ANY($1::text[]))`,
+        [createdAgentIds]
+      );
       await pool.query(`DELETE FROM public.agents WHERE id = ANY($1::text[])`, [createdAgentIds]);
     }
     if (createdMemberIds.length > 0) {

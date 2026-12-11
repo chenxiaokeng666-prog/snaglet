@@ -14,7 +14,7 @@ Everything Snaglet gives you in one place. Ask [Patty](patty) about any feature 
 
 - **Threads:** Start a thread from the **+** menu (**Cmd+Shift+T**) and add one or more agents on its **Agents** tab.
 - **Routing:** Threads default to **@mention only** when multiple agents are present; switch to **All** on the **Routing** tab if everyone should answer every message.
-- **Direct messages:** Open an agent's page and switch to **Direct messages** for a private thread with that agent.
+- **Home threads:** Every agent has a home thread, a private thread between you and that agent. Open an agent's page and switch to **Home**.
 - **Safety and control:** New agents ask before running shell commands, writing files, running SQL, or using git. Use **Stop** in the composer (or beside an agent's name) to stop a run anytime.
 
 ## Docs, links, and transclusions
