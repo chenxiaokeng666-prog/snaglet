@@ -2,23 +2,6 @@
  * Shared number parsing utilities used by both frontend and backend.
  */
 
-export function parseOptionalPositiveInt(value: unknown, fieldName: string): number | undefined {
-  if (value === undefined || value === null) return undefined;
-  const parsed = Number(value);
-  if (!Number.isFinite(parsed) || parsed < 1) {
-    throw new Error(`${fieldName} must be a positive integer`);
-  }
-  return Math.floor(parsed);
-}
-
-export function requirePositiveInt(value: unknown, fieldName: string): number {
-  const parsed = parseOptionalPositiveInt(value, fieldName);
-  if (parsed === undefined) {
-    throw new Error(`${fieldName} must be a positive integer`);
-  }
-  return parsed;
-}
-
 /** Human-readable uptime: "3d 2h 15m 7s". */
 export function formatUptime(seconds: number): string {
   const d = Math.floor(seconds / 86400);
@@ -39,12 +22,6 @@ export function formatBytes(bytes: number): string {
   if (bytes === 0) return '0 Bytes';
   const i = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), sizes.length - 1);
   return Math.round((bytes / Math.pow(1024, i)) * 100) / 100 + ' ' + sizes[i];
-}
-
-/** Coerce `value` to a finite number, returning `fallback` if NaN / Infinity / non-numeric. */
-export function asFiniteNumber(value: unknown, fallback: number): number {
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : fallback;
 }
 
 /**
