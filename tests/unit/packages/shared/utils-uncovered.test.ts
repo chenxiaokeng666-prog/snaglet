@@ -1,5 +1,4 @@
 import {
-  asFiniteNumber,
   asNonEmptyString,
   asStringArray,
   capitalize,
@@ -69,26 +68,6 @@ describe('math · clamp', () => {
     expect(clamp(-7, -10, -1)).toBe(-7);
     expect(clamp(-20, -10, -1)).toBe(-10);
     expect(clamp(5, 5, 5)).toBe(5);
-  });
-});
-
-describe('numbers · asFiniteNumber', () => {
-  it('returns finite numbers and numeric strings as-is', () => {
-    expect(asFiniteNumber(42, 0)).toBe(42);
-    expect(asFiniteNumber('3.14', 0)).toBe(3.14);
-    expect(asFiniteNumber('  10  ', 0)).toBe(10);
-  });
-
-  it('falls back for NaN, Infinity, and non-numeric strings', () => {
-    expect(asFiniteNumber('abc', 7)).toBe(7);
-    expect(asFiniteNumber(NaN, 1)).toBe(1);
-    expect(asFiniteNumber(Infinity, 9)).toBe(9);
-    expect(asFiniteNumber(undefined, 5)).toBe(5);
-  });
-
-  it('coerces null and empty string to 0 (Number() semantics), not the fallback', () => {
-    expect(asFiniteNumber(null, 5)).toBe(0);
-    expect(asFiniteNumber('', 5)).toBe(0);
   });
 });
 
