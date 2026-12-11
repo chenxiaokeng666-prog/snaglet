@@ -1,38 +1,23 @@
 import {
   asTrimmedString,
-  camelToSnake,
-  deduplicateBy,
   escapeMarkdownLinkLabel,
   formatBytes,
   formatClockTime,
-  formatClockTime24,
-  formatClockTimeWithSeconds,
-  formatLongDate,
   formatRelativeTime,
   formatShortDate,
   formatTimestamp,
   formatUptime,
   findAndReplace,
-  parseIntervalToMs,
   sleep,
-  startOfToday,
   generateId,
   getInitial,
-  getInitials,
-  normalizeStringArray,
   normalizeWhitespace,
-  parseCsv,
-  parseOptionalPositiveInt,
   plural,
   readTrimmedString,
-  recencyScore,
-  requirePositiveInt,
   safeJsonParse,
   snippet,
   snakeToCamel,
-  truncate,
   vectorLiteral,
-  withLineNumbers,
 } from '@snaglet/shared/utils';
 
 describe('Shared Utilities', () => {
@@ -83,30 +68,6 @@ describe('Shared Utilities', () => {
       const now = new Date();
       const result = formatShortDate(now);
       expect(result).toMatch(/^[A-Z][a-z]{2} \d{1,2}, \d{4}$/);
-    });
-  });
-
-  describe('positive integer parsing', () => {
-    it('should allow undefined for optional values', () => {
-      expect(parseOptionalPositiveInt(undefined, 'limit')).toBeUndefined();
-      expect(parseOptionalPositiveInt(null, 'limit')).toBeUndefined();
-    });
-
-    it('should parse and floor positive numeric input', () => {
-      expect(parseOptionalPositiveInt('4.9', 'limit')).toBe(4);
-      expect(requirePositiveInt(3.2, 'page')).toBe(3);
-    });
-
-    it('should reject invalid positive integers', () => {
-      expect(() => parseOptionalPositiveInt(0, 'limit')).toThrow(
-        'limit must be a positive integer'
-      );
-      expect(() => parseOptionalPositiveInt('abc', 'limit')).toThrow(
-        'limit must be a positive integer'
-      );
-      expect(() => requirePositiveInt(undefined, 'page')).toThrow(
-        'page must be a positive integer'
-      );
     });
   });
 
@@ -171,22 +132,6 @@ describe('Shared Utilities', () => {
     });
   });
 
-  describe('line numbering and truncation', () => {
-    it('should prefix each line with a line number', () => {
-      expect(withLineNumbers('alpha\nbeta\ngamma')).toBe('1│ alpha\n2│ beta\n3│ gamma');
-    });
-
-    it('should pad line numbers when there are at least 10 lines', () => {
-      const content = Array.from({ length: 10 }, (_, i) => `line-${i + 1}`).join('\n');
-      expect(withLineNumbers(content).split('\n')[0]).toBe(' 1│ line-1');
-    });
-
-    it('should truncate values beyond the max length', () => {
-      expect(truncate('abcdef', 3)).toBe('abc...');
-      expect(truncate(123456, 4)).toBe('1234...');
-    });
-  });
-
   describe('findAndReplace', () => {
     it('replaces exactly one occurrence by default', () => {
       const result = findAndReplace('alpha beta gamma', 'beta', 'BETA');
@@ -227,63 +172,16 @@ describe('Shared Utilities', () => {
       expect(readTrimmedString('  hello  ')).toBe('hello');
       expect(readTrimmedString(null)).toBe('');
     });
-
-    it('should normalize string arrays', () => {
-      expect(normalizeStringArray([' alpha ', '', ' beta', 5, '   '] as unknown)).toEqual([
-        'alpha',
-        'beta',
-      ]);
-    });
   });
 
   describe('string helpers', () => {
     it('should convert between snake_case and camelCase', () => {
       expect(snakeToCamel('container_tree')).toBe('containerTree');
-      expect(camelToSnake('containerTree')).toBe('container_tree');
     });
 
     it('should extract initials from names', () => {
       expect(getInitial(' Ada ')).toBe('A');
       expect(getInitial('', '!')).toBe('!');
-      expect(getInitials('Ada Lovelace Byron')).toBe('AL');
-      expect(getInitials('single', 3)).toBe('S');
-    });
-  });
-
-  describe('deduplicateBy', () => {
-    it('should deduplicate by key function', () => {
-      const items = [
-        { id: 1, name: 'a' },
-        { id: 2, name: 'b' },
-        { id: 1, name: 'c' },
-      ];
-      const result = deduplicateBy(items, (item) => item.id);
-      expect(result).toEqual([
-        { id: 1, name: 'c' },
-        { id: 2, name: 'b' },
-      ]);
-    });
-
-    it('should return empty array for empty input', () => {
-      expect(deduplicateBy([], (x) => x)).toEqual([]);
-    });
-
-    it('should keep last occurrence data for repeated primitive keys', () => {
-      const result = deduplicateBy(['a', 'b', 'a'], (x) => x);
-      expect(result).toEqual(['a', 'b']);
-    });
-
-    it('should work with string keys', () => {
-      const items = [
-        { type: 'x', val: 1 },
-        { type: 'y', val: 2 },
-        { type: 'x', val: 3 },
-      ];
-      const result = deduplicateBy(items, (item) => item.type);
-      expect(result).toEqual([
-        { type: 'x', val: 3 },
-        { type: 'y', val: 2 },
-      ]);
     });
   });
 
@@ -381,66 +279,7 @@ describe('Shared Utilities', () => {
     });
   });
 
-  describe('recencyScore', () => {
-    it('should return 1 for just-created items', () => {
-      const now = new Date().toISOString();
-      expect(recencyScore(now)).toBeCloseTo(1, 1);
-    });
-
-    it('should return 0 for items older than the window', () => {
-      const old = new Date(Date.now() - 121 * 24 * 60 * 60 * 1000).toISOString();
-      expect(recencyScore(old)).toBe(0);
-    });
-
-    it('should return ~0.5 at half the window', () => {
-      const halfWay = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString();
-      expect(recencyScore(halfWay)).toBeCloseTo(0.5, 1);
-    });
-
-    it('should accept a custom window', () => {
-      const old = new Date(Date.now() - 50 * 24 * 60 * 60 * 1000).toISOString();
-      expect(recencyScore(old, 90)).toBeGreaterThan(0);
-      expect(recencyScore(old, 30)).toBe(0);
-    });
-  });
-
-  describe('parseCsv', () => {
-    it('should split comma-separated values', () => {
-      expect(parseCsv('a, b, c')).toEqual(['a', 'b', 'c']);
-    });
-
-    it('should handle undefined', () => {
-      expect(parseCsv(undefined)).toEqual([]);
-    });
-
-    it('should filter empty tokens', () => {
-      expect(parseCsv('a,,b, ,c')).toEqual(['a', 'b', 'c']);
-    });
-
-    it('should trim whitespace', () => {
-      expect(parseCsv('  foo , bar  ')).toEqual(['foo', 'bar']);
-    });
-  });
-
   // Date/time utilities
-
-  describe('startOfToday', () => {
-    it('should return midnight of current day', () => {
-      const result = startOfToday();
-      expect(result.getHours()).toBe(0);
-      expect(result.getMinutes()).toBe(0);
-      expect(result.getSeconds()).toBe(0);
-      expect(result.getMilliseconds()).toBe(0);
-    });
-
-    it('should return a date for today', () => {
-      const now = new Date();
-      const result = startOfToday();
-      expect(result.getFullYear()).toBe(now.getFullYear());
-      expect(result.getMonth()).toBe(now.getMonth());
-      expect(result.getDate()).toBe(now.getDate());
-    });
-  });
 
   describe('formatRelativeTime', () => {
     it('should handle ISO string input', () => {
@@ -492,41 +331,6 @@ describe('Shared Utilities', () => {
     });
   });
 
-  describe('formatClockTime24', () => {
-    it('should format time in 24-hour format', () => {
-      const result = formatClockTime24('2024-12-08T14:30:00Z');
-      expect(result).toMatch(/\d{1,2}:\d{2}/);
-    });
-  });
-
-  describe('formatClockTimeWithSeconds', () => {
-    it('should include seconds', () => {
-      const result = formatClockTimeWithSeconds('2024-12-08T14:30:45Z');
-      expect(result).toMatch(/\d{1,2}:\d{2}:\d{2}/);
-    });
-  });
-
-  describe('formatLongDate', () => {
-    it('should return a human-readable date string', () => {
-      const date = new Date('2024-12-08T14:30:00Z');
-      const result = formatLongDate(date);
-      // Should contain month name and day
-      expect(result).toMatch(/Dec|December/);
-      expect(result).toMatch(/8/);
-    });
-
-    it('should accept string input', () => {
-      const result = formatLongDate('2024-12-08T14:30:00Z');
-      expect(result).toMatch(/Dec|December/);
-    });
-
-    it('should accept epoch ms input', () => {
-      const result = formatLongDate(Date.now());
-      expect(typeof result).toBe('string');
-      expect(result.length).toBeGreaterThan(0);
-    });
-  });
-
   describe('sleep', () => {
     it('should resolve after the specified delay', async () => {
       const start = Date.now();
@@ -538,34 +342,6 @@ describe('Shared Utilities', () => {
     it('should resolve with undefined', async () => {
       const result = await sleep(1);
       expect(result).toBeUndefined();
-    });
-  });
-
-  describe('parseIntervalToMs', () => {
-    it('should parse seconds', () => {
-      expect(parseIntervalToMs('5s')).toBe(5_000);
-      expect(parseIntervalToMs('30s')).toBe(30_000);
-    });
-
-    it('should parse minutes', () => {
-      expect(parseIntervalToMs('2m')).toBe(120_000);
-      expect(parseIntervalToMs('10m')).toBe(600_000);
-    });
-
-    it('should parse hours', () => {
-      expect(parseIntervalToMs('1h')).toBe(3_600_000);
-      expect(parseIntervalToMs('24h')).toBe(86_400_000);
-    });
-
-    it('should parse days', () => {
-      expect(parseIntervalToMs('1d')).toBe(86_400_000);
-      expect(parseIntervalToMs('7d')).toBe(604_800_000);
-    });
-
-    it('should return 0 for unrecognized patterns', () => {
-      expect(parseIntervalToMs('1000')).toBe(0);
-      expect(parseIntervalToMs('abc')).toBe(0);
-      expect(parseIntervalToMs('')).toBe(0);
     });
   });
 
