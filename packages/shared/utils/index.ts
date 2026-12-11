@@ -9,40 +9,19 @@ export {
   isoStamp,
   relativeFromNow,
   formatTimestamp,
-  startOfToday,
   formatRelativeTime,
   formatClockTime,
-  formatClockTime24,
-  formatClockTimeWithSeconds,
   formatShortDate,
   formatDateTime,
-  formatLongDate,
   sleep,
-  parseIntervalToMs,
   MIN_INTERVAL_MS,
 } from './dateTime';
 
 // Number utilities
-export {
-  parseOptionalPositiveInt,
-  requirePositiveInt,
-  formatUptime,
-  formatBytes,
-  asFiniteNumber,
-  clampInt,
-} from './numbers';
+export { formatUptime, formatBytes, clampInt } from './numbers';
 
 // Text utilities
-export {
-  wordCount,
-  withLineNumbers,
-  truncate,
-  plural,
-  getInitial,
-  getInitials,
-  findAndReplace,
-  escapeXml,
-} from './text';
+export { wordCount, plural, getInitial, findAndReplace, escapeXml } from './text';
 export type { FindReplaceResult, FindReplaceOptions } from './text';
 export { maskCodeRegions } from './markdownCode';
 
@@ -68,24 +47,20 @@ export {
   asTrimmedString,
   readTrimmedString,
   asStringArray,
-  normalizeStringArray,
   requireString,
 } from './type-guards';
 
 // String case conversion & text helpers
 export {
   snakeToCamel,
-  camelToSnake,
   toSnakeCase,
   slugifyAgentName,
   isHttpUrl,
   generateId,
   normalizeWhitespace,
   capitalize,
-  parseCsv,
   snippet,
   vectorLiteral,
-  recencyScore,
   flattenTextBlocks,
   escapeRegex,
   escapeMarkdownLinkLabel,
@@ -98,7 +73,7 @@ export { getErrorMessage, AppError, AuthError, ConflictError, RateLimitError } f
 export { safeJsonParse } from './json';
 
 // Array utilities
-export { compareByName, compareNames, deduplicateBy, unique } from './arrays';
+export { compareByName, compareNames, unique } from './arrays';
 
 // Math utilities
 export { clamp } from './math';
@@ -178,7 +153,6 @@ export {
   nextRepeatOccurrence,
   normalizeRepeatRule,
   repeatIntervalProblem,
-  repeatOccurrenceToColumn,
   skipTableRepeatToUpcoming,
   tableRepeatIntervalOccurrences,
   tableRepeatIntervalSeconds,
