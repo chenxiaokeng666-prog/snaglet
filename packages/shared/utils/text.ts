@@ -6,18 +6,6 @@ export function wordCount(text: string): number {
   return text.trim().split(/\s+/).filter(Boolean).length;
 }
 
-export function withLineNumbers(content: string): string {
-  const lines = content.split('\n');
-  const pad = String(lines.length).length;
-  return lines.map((line, index) => `${String(index + 1).padStart(pad)}│ ${line}`).join('\n');
-}
-
-/** Truncate a string to `max` characters, appending "..." if trimmed. */
-export function truncate(value: unknown, max: number): string {
-  const str = typeof value === 'string' ? value : String(value ?? '');
-  return str.length > max ? str.slice(0, max) + '...' : str;
-}
-
 /** `plural(1, 'row')` → `"1 row"`; `plural(2, 'entry', 'entries')` → `"2 entries"`. */
 export function plural(count: number, one: string, many = `${one}s`): string {
   return `${count} ${count === 1 ? one : many}`;
@@ -26,16 +14,6 @@ export function plural(count: number, one: string, many = `${one}s`): string {
 /** Extract the first character of a name as an uppercase initial, with fallback. */
 export function getInitial(name: string, fallback = '?'): string {
   return (name.trim()[0] ?? fallback).toUpperCase();
-}
-
-/** Extract up to `max` initials from a multi-word name. */
-export function getInitials(name: string, max = 2): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((part) => (part[0] ?? '').toUpperCase())
-    .join('')
-    .slice(0, max);
 }
 
 /**
