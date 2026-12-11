@@ -6,12 +6,6 @@ export function formatTimestamp(date: Date = new Date()): string {
   return date.toISOString();
 }
 
-export function startOfToday(): Date {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  return d;
-}
-
 /**
  * Compact relative-time label — "12s ago", "4m ago", "2h ago", "3d ago",
  * or the absolute short date past a week ("Mar 5"). Matches the terse,
@@ -61,34 +55,6 @@ export function formatClockTime(input: string | number | Date): string {
 }
 
 /**
- * 24-hour clock time with seconds: "15:07:33".
- * Accepts an ISO string or unix-ms number.
- */
-export function formatClockTime24(input: string | number): string {
-  const date = typeof input === 'number' ? new Date(input) : new Date(input);
-  return date.toLocaleTimeString('en-US', {
-    hour12: false,
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  });
-}
-
-/**
- * 12-hour clock time with seconds: "3:07:33 PM".
- * Accepts an ISO string or unix-ms number.
- */
-export function formatClockTimeWithSeconds(input: string | number): string {
-  const date = typeof input === 'number' ? new Date(input) : new Date(input);
-  return date.toLocaleTimeString('en-US', {
-    hour12: true,
-    hour: 'numeric',
-    minute: '2-digit',
-    second: '2-digit',
-  });
-}
-
-/**
  * Short date: "Mar 26, 2026".
  * Accepts an ISO string, unix-ms number, or Date.
  */
@@ -124,54 +90,6 @@ export function sleep(ms: number): Promise<void> {
 
 /** Minimum interval allowed for timer triggers (60 s). */
 export const MIN_INTERVAL_MS = 60_000;
-
-/**
- * Parse a human-readable interval string like "5m", "1h", "30s" to milliseconds.
- * Returns 0 for unparseable input.
- */
-export function parseIntervalToMs(every: string): number {
-  const match = every.match(/^(\d+)(s|m|h|d)$/);
-  if (!match) return 0;
-  const val = parseInt(match[1], 10);
-  switch (match[2]) {
-    case 's':
-      return val * 1000;
-    case 'm':
-      return val * 60_000;
-    case 'h':
-      return val * 3_600_000;
-    case 'd':
-      return val * 86_400_000;
-    default:
-      return 0;
-  }
-}
-
-const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const MONTHS = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-
-/**
- * Long date without year: "Wednesday, March 26".
- * Useful for dashboard headers / greeting screens.
- * Accepts a Date, ISO string, or unix-ms number.
- */
-export function formatLongDate(input: string | number | Date): string {
-  const d = input instanceof Date ? input : new Date(input);
-  return `${DAYS[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()}`;
-}
 
 /**
  * Milliseconds elapsed since `start` (an epoch-ms number, e.g. from
