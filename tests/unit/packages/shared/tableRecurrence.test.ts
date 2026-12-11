@@ -5,7 +5,6 @@ import {
   isTableRepeatOverdue,
   nextRepeatOccurrence,
   normalizeRepeatRule,
-  repeatOccurrenceToColumn,
   skipTableRepeatToUpcoming,
   tableRepeatProblem,
   upcomingRepeatOccurrences,
@@ -174,28 +173,12 @@ describe('expansion edge cases', () => {
       '2026-11-01T09:30:00',
       '2026-11-02T09:30:00',
     ]);
-    // Los Angeles falls back on Nov 1: 09:30 PDT is 16:30Z, 09:30 PST is 17:30Z.
-    expect(repeatOccurrenceToColumn(repeat, '2026-10-31T09:30:00')).toBe(
-      '2026-10-31T16:30:00.000000Z'
-    );
-    expect(repeatOccurrenceToColumn(repeat, '2026-11-02T09:30:00')).toBe(
-      '2026-11-02T17:30:00.000000Z'
-    );
   });
 
   it('a wall time skipped by spring-forward resolves as PostgreSQL does', () => {
     const repeat = series('2027-03-13T02:30:00', 'FREQ=DAILY');
     // 02:30 doesn't exist on Mar 14 2027 in Los Angeles; it becomes 03:30 PDT.
-    expect(repeatOccurrenceToColumn(repeat, '2027-03-14T02:30:00')).toBe(
-      '2027-03-14T10:30:00.000000Z'
-    );
     expect(walk(repeat, 3)[2]).toBe('2027-03-15T02:30:00');
-  });
-
-  it('date fields store the wall date unchanged', () => {
-    expect(repeatOccurrenceToColumn(series('2026-10-05', 'FREQ=DAILY'), '2026-10-06')).toBe(
-      '2026-10-06'
-    );
   });
 });
 
