@@ -26,12 +26,6 @@ export function asStringArray(value: unknown): string[] {
   return value.filter((v): v is string => typeof v === 'string');
 }
 
-export function normalizeStringArray(value: unknown): string[] {
-  return asStringArray(value)
-    .map((item) => item.trim())
-    .filter((item) => item.length > 0);
-}
-
 /**
  * Read a required non-empty string from `input[key]`, trimmed.
  * Throws `${key} is required` if missing, non-string, or empty after trim.
