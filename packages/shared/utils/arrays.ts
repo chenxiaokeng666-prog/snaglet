@@ -2,17 +2,9 @@
  * Shared array utilities
  */
 
-/** Deduplicate an array by a key function, keeping the last occurrence. */
-export function deduplicateBy<T>(arr: T[], keyFn: (item: T) => string | number): T[] {
-  return Array.from(new Map(arr.map((item) => [keyFn(item), item])).values());
-}
-
 /**
  * Return an array containing only the unique values from `arr`,
  * preserving first-occurrence order. Uses `Set` equality (===).
- *
- * For object arrays where uniqueness is by a derived key,
- * use {@link deduplicateBy} instead.
  */
 export function unique<T>(arr: Iterable<T>): T[] {
   return Array.from(new Set(arr));
