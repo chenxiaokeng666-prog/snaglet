@@ -7,11 +7,6 @@ export function snakeToCamel(s: string): string {
   return s.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
 }
 
-/** Convert a camelCase string to snake_case. */
-export function camelToSnake(s: string): string {
-  return s.replace(/[A-Z]/g, (c) => '_' + c.toLowerCase());
-}
-
 /** Convert a display name like "Workspace Create Doc" to snake_case ("workspace_create_doc"). */
 export function toSnakeCase(name: string): string {
   return name
@@ -65,14 +60,6 @@ export function capitalize(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-/** Split a comma-separated string into trimmed, non-empty tokens. */
-export function parseCsv(raw: string | undefined): string[] {
-  return String(raw ?? '')
-    .split(',')
-    .map((value) => value.trim())
-    .filter(Boolean);
-}
-
 /**
  * Truncate text to `maxLen` characters, breaking at the last word boundary.
  * Normalizes whitespace first. Returns empty string for nullish input.
@@ -91,15 +78,6 @@ export function vectorLiteral(embedding: number[]): string {
 /** Join the `text` field of each block with blank-line separators. */
 export function flattenTextBlocks(blocks: ReadonlyArray<{ text: string }>): string {
   return blocks.map((b) => b.text).join('\n\n');
-}
-
-/**
- * Linear recency score from 1 (now) to 0 (`windowDays` ago), clamped to [0, 1].
- */
-export function recencyScore(createdAt: string, windowDays = 120): number {
-  const ageMs = Date.now() - new Date(createdAt).getTime();
-  const ageDays = ageMs / (1000 * 60 * 60 * 24);
-  return Math.max(0, 1 - ageDays / windowDays);
 }
 
 /** Escape special regex characters in a string for use in RegExp constructor. */
